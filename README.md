@@ -2,9 +2,11 @@
 
 [![Pruebas](https://github.com/reyalejandro/regresion-banca-cucumber/actions/workflows/pruebas.yml/badge.svg)](https://github.com/reyalejandro/regresion-banca-cucumber/actions/workflows/pruebas.yml)
 
+**Último reporte real, sin instalar nada:** <https://reyalejandro.github.io/regresion-banca-cucumber/> (resumen de la corrida, reporte de Extent en [`/report/`](https://reyalejandro.github.io/regresion-banca-cucumber/report/) y PDF con capturas).
+
 Suite de regresión de un home banking (login, apertura de cuentas, transferencias y API REST) que corre entera en contenedores: el banco de demostración, un Selenium Grid y el ejecutor de pruebas se levantan con un comando, en tu máquina, en GitHub Actions o en Jenkins, y cada corrida deja un PDF con una captura por paso.
 
-> **English summary.** Banking regression suite (Cucumber + Selenium 4 + REST Assured, Java 17) running fully in containers: ParaBank (pinned by digest), a Selenium Grid and a non-root test-runner image, orchestrated with Docker Compose. GitHub Actions runs it on every push and weekly, publishing a PDF/HTML report with a screenshot per step; a Jenkinsfile does the same with credentials from the Jenkins store and an optional Jira Xray Cloud import.
+> **English summary.** Banking regression suite (Cucumber + Selenium 4 + REST Assured, Java 17) running fully in containers: ParaBank (pinned by digest), a Selenium Grid and a non-root test-runner image, orchestrated with Docker Compose. GitHub Actions runs it on every push and weekly, publishing a PDF/HTML report with a screenshot per step; when `main` is green, the latest Extent report is deployed to GitHub Pages (https://reyalejandro.github.io/regresion-banca-cucumber/); a Jenkinsfile does the same with credentials from the Jenkins store and an optional Jira Xray Cloud import.
 
 **Origen.** Empezó en 2022 como el framework de regresión que armé en Tsoft para un banco de Chile, contra su sitio real. En 2026 lo hice genérico (sin datos del cliente, también en el historial) y lo pasé a [ParaBank](https://github.com/parasoft/parabank), el banco de demostración de Parasoft, para que cualquiera pueda correrlo.
 
@@ -26,6 +28,7 @@ flowchart LR
   P -- "REST Assured" --> B
   P --> R["results/<br/>PDF, HTML, JSON, JUnit"]
   R --> A["Artefacto de la corrida"]
+  R -- "main en verde" --> G["GitHub Pages<br/>/report/"]
   R -. "SUBIR_A_XRAY" .-> X["Jira Xray Cloud"]
 ```
 
@@ -38,19 +41,62 @@ flowchart LR
    - interfaz con Page Object y esperas explícitas ([`pages/`](src/test/java/pages)): login válido e inválido, apertura de una caja de ahorro y transferencia entre cuentas;
    - API con REST Assured ([`ApiSteps.java`](src/test/java/definitions/ApiSteps.java)): login y consulta de cuentas, sin abrir navegador (`@api`).
 5. **Evidencia:** un hook adjunta una captura después de cada paso de interfaz y Extent Reports arma el PDF y el HTML. Cucumber escribe además `cucumber.json` (para Xray) y `cucumber.xml` (JUnit, para Jenkins).
-6. **CI** ([`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml)): en cada push, en cada PR y todos los lunes. Acciones fijadas por SHA, permisos de sólo lectura, resumen de resultados en la corrida y reporte como artefacto por 14 días.
+6. **CI** ([`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml)): en cada push, en cada PR y todos los lunes. Acciones fijadas por SHA, permisos de sólo lectura, resumen de resultados en la corrida y reporte como artefacto por 14 días. Si la corrida es en `main` y pasa, arma la página ([`site/index.html`](site/index.html) más el reporte de Extent en `/report/` y un `summary.json` con cada escenario) y un segundo job, el único con permisos `pages: write` e `id-token: write`, la publica en GitHub Pages.
 7. **Jenkins** ([`Jenkinsfile`](Jenkinsfile)): parámetro `TAGS`, credenciales con `withCredentials` desde el almacén de Jenkins, reporte JUnit y artefactos archivados, entorno siempre bajado al final y carga opcional a Xray Cloud ([`scripts/subir-a-xray.sh`](scripts/subir-a-xray.sh)).
 
-## Correrlo
+## Inicio rápido
+
+Sólo hace falta Docker (con Compose v2). Después de clonar, un comando levanta todo y corre la suite (`john`/`demo` es el usuario público que trae ParaBank):
 
 ```bash
-# Usuario de demostración que trae ParaBank
 BANCO_USUARIO=john BANCO_CLAVE=demo docker compose up --build --abort-on-container-exit --exit-code-from pruebas
-docker compose cp pruebas:/home/qa/app/results ./results   # PDF en results/ExtentPdf.pdf
+```
+
+Para ver el reporte y limpiar:
+
+```bash
+docker compose cp pruebas:/home/qa/app/results ./results   # results/ExtentPdf.pdf y results/test-output/Index.html
 docker compose down -v
 ```
 
-Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke`.
+Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke` delante del comando. Sin Docker, el último reporte real está en la [página del proyecto](https://reyalejandro.github.io/regresion-banca-cucumber/).
+
+## Herramientas y metodologías
+
+| Herramienta | Qué es | Qué hace en este proyecto | Para qué sirve |
+|---|---|---|---|
+| Java 17 | Lenguaje y plataforma | Código de pasos, páginas y configuración | Ecosistema estándar de automatización en bancos |
+| Maven (+ compiler y Surefire) | Herramienta de build | Baja dependencias (`dependency:go-offline`), compila y corre `mvn test` | Builds reproducibles con versiones fijas |
+| Cucumber 7.2 + Gherkin | Framework de BDD y su lenguaje Given/When/Then | Corre las features y filtra por tags (`@smoke`, `@api`, `@regression`) | Que negocio y QA lean la misma especificación que se ejecuta |
+| JUnit 4 (cucumber-junit) | Ejecutor de pruebas | `RunCucumberTest` engancha Cucumber con Surefire | Integración estándar con Maven y reportes JUnit |
+| PicoContainer | Inyección de dependencias liviana | La usa Cucumber para instanciar las clases de pasos | Pasos sin estado global compartido a mano |
+| Selenium 4.33 (WebDriver) | Automatización de navegador | Maneja Chrome desde los Page Objects con esperas explícitas | Probar la interfaz como la usa el cliente |
+| Selenium Grid (`selenium/standalone-chrome`) | Servidor de navegadores remotos | Chrome headless en su propio contenedor, vía `RemoteWebDriver` | El ejecutor no necesita navegador; escalar es sumar nodos |
+| Selenium Manager | Gestor de drivers incluido en Selenium | Baja Chrome y chromedriver si se corre sin Grid | Correr local sin instalar drivers a mano |
+| REST Assured 5 + Hamcrest | DSL para probar APIs HTTP y sus comparadores | Login y consulta de cuentas contra la API de ParaBank | Validar las reglas debajo de la interfaz, rápido |
+| Extent Reports (adaptador Cucumber 7) | Librería de reportes | HTML (Spark) y PDF con una captura por paso | Evidencia auditable de cada corrida |
+| ParaBank | Banco de demostración de Parasoft | Sistema bajo prueba, imagen fijada por digest | Flujos bancarios reales que cualquiera puede correr |
+| Docker | Contenedores | Imagen del ejecutor (Maven + JDK 17, usuario no root) | El mismo entorno en cualquier máquina |
+| Docker Compose | Orquestador de varios contenedores | Levanta banco, Grid y ejecutor en una red interna con un comando | Entorno de prueba descartable |
+| Bash + curl | Shell y cliente HTTP | Esperas de disponibilidad, reinicio de la base, traducción de tags, carga a Xray | Pegamento sin pausas fijas |
+| jq | Procesador de JSON por línea de comandos | Arma el pedido de autenticación y lee la clave que devuelve Xray | JSON seguro en scripts |
+| Python 3 | Lenguaje de scripting | Resume `cucumber.xml` en la corrida y `cucumber.json` en `summary.json` para la página | Resultados legibles sin bajar artefactos |
+| GitHub Actions | Servicio de CI/CD | Corre la suite en push, PR y cada lunes; guarda el reporte; publica la página | Cada cambio se prueba solo |
+| GitHub Pages | Hosting estático | Sirve la página y el último reporte en verde | Evidencia pública y siempre actualizada |
+| Jenkins | Servidor de CI | `Jenkinsfile` con parámetro `TAGS`, `withCredentials`, JUnit y artefactos | El mismo flujo para equipos que usan Jenkins |
+| Jira Xray Cloud + API de Jira | Gestión de pruebas en Jira | Importa `cucumber.json` como Test Execution y adjunta el PDF (opcional) | Trazabilidad de requisito a ejecución |
+
+| Metodología o práctica | Cómo se aplica acá |
+|---|---|
+| BDD (desarrollo guiado por comportamiento) | Features en Gherkin con las claves de Jira como tags (`@TEST_BANCO-2`) para que Xray vincule cada escenario |
+| Page Object Model | `LoginPage` y `CuentasPage` guardan localizadores y acciones; los pasos sólo expresan la intención |
+| Pirámide de pruebas | Pruebas de API con REST Assured junto a pocos flujos de punta a punta por interfaz |
+| Integración y pruebas continuas | La suite corre en cada push y PR, y todos los lunes para detectar cambios externos |
+| Infraestructura como código | El entorno de prueba vive en `docker-compose.yml`, `Dockerfile`, el workflow y el `Jenkinsfile` |
+| Entornos efímeros | Cada corrida crea y destruye todo (`down -v`) y reinicia los datos del banco |
+| DevSecOps y mínimo privilegio | Ejecutor no root, acciones fijadas por SHA, token de sólo lectura, permisos de Pages sólo en el job de deploy, credenciales sólo desde almacenes de secretos |
+| Reproducibilidad | ParaBank fijado por digest, imagen del Grid por tag y dependencias por versión |
+| Evidencia por paso | Captura en cada paso de interfaz, PDF para auditoría, JUnit y JSON para CI y Jira |
 
 ## Qué demuestra
 
@@ -72,10 +118,11 @@ Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke`.
 ## Qué salió mal y cómo lo resolví
 
 - **La compilación falló en CI** con un `IllegalAccessError` de Lombok: venía como dependencia transitiva del adaptador de reportes. Se resolvió desactivando los procesadores de anotaciones, que el código no usa.
+- **El reporte de Extent no servía tal cual en GitHub Pages:** se llama `Index.html` (Pages distingue mayúsculas) y apunta las capturas con `../test-output/screenshots/`, que fuera de su carpeta no existe. El workflow lo renombra a `index.html` y corrige esas rutas al armar la página.
 - **La prueba de API fallaba y la de interfaz no,** con el mismo usuario: la API corría primero y la base del banco todavía no tenía sus datos. Ahora el ejecutor llama a `initializeDB` antes de la suite.
 
 ## Qué mejoraría
 
 - Correr los escenarios en paralelo con varios nodos del Grid.
-- Publicar el reporte HTML en GitHub Pages en cada corrida de `main`.
+- Guardar un historial de corridas en la página (hoy muestra sólo la última en verde).
 - Actualizar Cucumber y el adaptador de Extent juntos y sacar la excepción de Lombok.

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banking Regression Suite</title>
+<meta name="description" content="Cucumber + Selenium Grid + REST Assured regression suite for a demo home banking, run in containers by GitHub Actions. Latest real report included.">
+<style>
+  :root { --bg:#f7f8fa; --fg:#1b1f24; --muted:#5b6470; --card:#fff; --line:#d9dee5; --ok:#1a7f37; --bad:#cf222e; --acc:#0b5cad; --on-acc:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1318; --fg:#e6e9ee; --muted:#9aa4b1; --card:#171c23; --line:#2b333d; --ok:#3fb950; --bad:#f85149; --acc:#58a6ff; --on-acc:#0f1318; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header, main, footer { max-width:960px; margin:0 auto; padding:0 16px; }
+  header { padding-top:24px; }
+  nav a { margin-right:16px; color:var(--acc); text-decoration:none; font-weight:600; }
+  h1 { font-size:1.7rem; margin:.4em 0 .2em; } h2 { margin-top:2em; border-bottom:1px solid var(--line); padding-bottom:.2em; } h3 { margin-bottom:.3em; }
+  .muted { color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin:16px 0; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; }
+  .kpi b { display:block; font-size:1.8rem; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+  .btn { display:inline-block; margin:6px 8px 6px 0; padding:10px 14px; border-radius:6px; background:var(--acc); color:var(--on-acc); text-decoration:none; font-weight:600; }
+  .btn.alt { background:transparent; color:var(--acc); border:1px solid var(--acc); }
+  .scroll { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.93rem; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  code, pre { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:12px; overflow-x:auto; }
+  svg { width:100%; height:auto; }
+  .box { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
+  .lbl { fill:var(--fg); font:600 13px system-ui,sans-serif; } .sub { fill:var(--muted); font:12px system-ui,sans-serif; }
+  .flow { stroke:var(--acc); stroke-width:2; fill:none; stroke-dasharray:6 6; animation:dash 1.2s linear infinite; }
+  .pulse { animation:pulse 2.4s ease-in-out infinite; }
+  @keyframes dash { to { stroke-dashoffset:-12; } }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.45; } }
+  @media (prefers-reduced-motion: reduce) { .flow, .pulse { animation:none; } }
+  footer { padding:32px 16px; }
+</style>
+</head>
+<body>
+<header>
+  <nav><a href="#home">Home</a><a href="#about">About</a><a href="https://github.com/reyalejandro/regresion-banca-cucumber">Repository</a></nav>
+  <h1>Banking Regression Suite</h1>
+  <p class="muted">Cucumber + Selenium Grid + REST Assured against a demo home banking (ParaBank), fully in containers, run by GitHub Actions.</p>
+  <a href="https://github.com/reyalejandro/regresion-banca-cucumber/actions/workflows/pruebas.yml"><img src="https://github.com/reyalejandro/regresion-banca-cucumber/actions/workflows/pruebas.yml/badge.svg" alt="CI status"></a>
+</header>
+
+<main>
+<section id="home">
+  <h2>Home: the latest real run</h2>
+  <p>Everything below comes from the last green run of the CI on <code>main</code>: the pipeline starts ParaBank, a Selenium Grid and the test runner with Docker Compose, runs the suite, and publishes the report here.</p>
+  <div class="card" id="run"><p class="muted">Loading the latest report&hellip;</p></div>
+  <p>
+    <a class="btn" href="report/">Open the full Extent report</a>
+    <a class="btn alt" href="report/ExtentPdf.pdf">PDF evidence (one screenshot per step)</a>
+  </p>
+  <p class="muted">Scenario names are in Spanish, as written in the Gherkin feature files.</p>
+
+  <h3>How a run works</h3>
+  <svg viewBox="0 0 900 230" role="img" aria-label="CI triggers docker compose; the test runner drives Chrome on Selenium Grid and calls the ParaBank API; reports go to GitHub Pages">
+    <rect class="box" x="10" y="85" width="140" height="60" rx="8"/><text class="lbl" x="80" y="112" text-anchor="middle">GitHub Actions</text><text class="sub" x="80" y="130" text-anchor="middle">push / weekly / Jenkins</text>
+    <rect class="box" x="200" y="85" width="150" height="60" rx="8"/><text class="lbl" x="275" y="112" text-anchor="middle">Test runner</text><text class="sub" x="275" y="130" text-anchor="middle">Maven, JDK 17, non-root</text>
+    <rect class="box" x="420" y="15" width="160" height="60" rx="8"/><text class="lbl" x="500" y="42" text-anchor="middle">Selenium Grid</text><text class="sub" x="500" y="60" text-anchor="middle">headless Chrome</text>
+    <rect class="box" x="650" y="85" width="150" height="60" rx="8"/><text class="lbl" x="725" y="112" text-anchor="middle">ParaBank</text><text class="sub" x="725" y="130" text-anchor="middle">pinned by digest</text>
+    <rect class="box pulse" x="420" y="160" width="160" height="60" rx="8"/><text class="lbl" x="500" y="187" text-anchor="middle">Reports</text><text class="sub" x="500" y="205" text-anchor="middle">HTML, PDF, JSON, JUnit</text>
+    <path class="flow" d="M150 115 H200"/>
+    <path class="flow" d="M350 105 C390 105 390 45 420 45"/>
+    <path class="flow" d="M580 45 C620 45 620 105 650 105"/>
+    <path class="flow" d="M350 120 H650"/><text class="sub" x="500" y="114" text-anchor="middle">REST Assured (API)</text>
+    <path class="flow" d="M350 135 C390 135 390 190 420 190"/>
+    <path class="flow" d="M580 190 H840"/><text class="sub" x="710" y="183" text-anchor="middle">this page (GitHub Pages)</text>
+  </svg>
+  <ol>
+    <li><b>Docker Compose</b> starts ParaBank, a Selenium Grid and the test runner on an internal network (no ports exposed to the host).</li>
+    <li>The runner waits until the bank answers and the Grid reports <code>"ready": true</code>, then resets the bank database to known data.</li>
+    <li><b>Cucumber</b> runs the Gherkin scenarios: UI ones drive Chrome on the Grid through Page Objects; <code>@api</code> ones call the REST API with REST Assured.</li>
+    <li>A hook attaches a screenshot after every UI step; Extent Reports builds the HTML and PDF; Cucumber writes JSON (for Jira Xray) and JUnit XML (for Jenkins).</li>
+    <li>If the run passes on <code>main</code>, a second job with only Pages permissions publishes the report here.</li>
+  </ol>
+</section>
+
+<section id="about">
+  <h2>About</h2>
+  <h3>What it is</h3>
+  <p>A regression suite for a home banking: login (valid and invalid), opening a savings account, transferring between own accounts, and the same rules checked directly against the REST API. It started in 2022 as the regression framework I built at Tsoft for a bank in Chile, against its real site. In 2026 I made it generic (no client data, also removed from the Git history) and moved it to ParaBank, Parasoft's public demo bank, so anyone can run it.</p>
+
+  <h3>Architecture</h3>
+  <p>Three containers on one Compose network: <code>parabank</code> (the system under test, image pinned by digest), <code>selenium</code> (standalone Chrome Grid) and <code>pruebas</code> (Maven + JDK 17 runner, non-root user). The same <code>docker compose</code> command runs locally, in GitHub Actions and in Jenkins. Credentials always come from environment variables or the CI secret store.</p>
+
+  <h3>Tools</h3>
+  <div class="scroll"><table>
+    <tr><th>Tool</th><th>What it is</th><th>What it does here</th><th>Why it is useful</th></tr>
+    <tr><td>Java 17 + Maven</td><td>Language and build tool</td><td>Compiles and runs the suite (<code>mvn test</code>), resolves dependencies</td><td>Reproducible builds with pinned versions</td></tr>
+    <tr><td>Cucumber 7 + Gherkin</td><td>BDD framework and its plain-language syntax</td><td>Scenarios written as Given/When/Then, filtered by tags (<code>@smoke</code>, <code>@api</code>, <code>@regression</code>)</td><td>Business and QA read the same spec that runs</td></tr>
+    <tr><td>JUnit 4 + PicoContainer</td><td>Test runner and dependency injection</td><td>Cucumber runs through a JUnit runner that Surefire executes</td><td>Standard integration with Maven and CI reports</td></tr>
+    <tr><td>Selenium 4.33</td><td>Browser automation (WebDriver)</td><td>Drives Chrome through Page Objects with explicit waits</td><td>Tests the UI the way a customer uses it</td></tr>
+    <tr><td>Selenium Grid</td><td>Remote browser server</td><td>Runs headless Chrome in its own container (<code>RemoteWebDriver</code>)</td><td>The runner needs no browser; scaling means adding nodes</td></tr>
+    <tr><td>REST Assured + Hamcrest</td><td>HTTP API testing DSL and matchers</td><td>Logs in and checks accounts via the REST API, no browser</td><td>Fast checks of the same rules below the UI</td></tr>
+    <tr><td>Extent Reports</td><td>Test report library (Cucumber 7 adapter)</td><td>Builds the HTML report and the PDF with a screenshot per step</td><td>Audit-ready evidence of each run</td></tr>
+    <tr><td>ParaBank</td><td>Parasoft's demo bank</td><td>System under test, image pinned by digest</td><td>Realistic banking flows anyone can run</td></tr>
+    <tr><td>Docker + Docker Compose</td><td>Containers and multi-container orchestration</td><td>Builds the runner image and starts the whole environment with one command</td><td>Disposable, identical environment everywhere</td></tr>
+    <tr><td>Bash + curl</td><td>Shell scripting and HTTP client</td><td>Readiness checks, DB reset, tag translation, Xray upload</td><td>Glue that avoids flaky fixed sleeps</td></tr>
+    <tr><td>GitHub Actions</td><td>CI/CD service</td><td>Runs the suite on push, PR and every Monday; saves the report; deploys this page</td><td>Every change is tested automatically</td></tr>
+    <tr><td>GitHub Pages</td><td>Static hosting</td><td>Serves this page and the latest green report</td><td>Shareable, always-current evidence</td></tr>
+    <tr><td>Python</td><td>Scripting language</td><td>Turns JUnit XML and Cucumber JSON into the run summary and <code>summary.json</code></td><td>Readable results without opening artifacts</td></tr>
+    <tr><td>Jenkins</td><td>CI server</td><td><code>Jenkinsfile</code> with a <code>TAGS</code> parameter, <code>withCredentials</code>, JUnit and archived artifacts</td><td>Same pipeline for teams on Jenkins</td></tr>
+    <tr><td>Jira Xray Cloud + jq</td><td>Test management for Jira and a JSON CLI</td><td>Optional import of the Cucumber JSON as a Test Execution, PDF attached</td><td>Traceability from requirement to run</td></tr>
+  </table></div>
+
+  <h3>Methodologies and practices</h3>
+  <div class="scroll"><table>
+    <tr><th>Practice</th><th>How it is applied</th></tr>
+    <tr><td>BDD (Behaviour-Driven Development)</td><td>Features in Gherkin with Jira keys as tags (<code>@TEST_BANCO-2</code>) so Xray links each scenario to its test</td></tr>
+    <tr><td>Page Object Model</td><td><code>LoginPage</code> and <code>CuentasPage</code> hold locators and actions; steps only express intent</td></tr>
+    <tr><td>Test pyramid</td><td>API checks with REST Assured next to a few end-to-end UI flows</td></tr>
+    <tr><td>Continuous Integration / continuous testing</td><td>Suite on every push and PR, plus a weekly run that catches outside changes</td></tr>
+    <tr><td>Infrastructure as code</td><td>The test environment lives in <code>docker-compose.yml</code>, <code>Dockerfile</code> and the pipelines</td></tr>
+    <tr><td>Ephemeral environments</td><td>Each run creates and destroys the whole stack (<code>down -v</code>) and resets the bank data</td></tr>
+    <tr><td>DevSecOps / least privilege</td><td>Non-root runner, actions pinned by SHA, read-only token, Pages permissions only in the deploy job, credentials only from secret stores</td></tr>
+    <tr><td>Reproducibility</td><td>ParaBank pinned by digest, Grid image by tag, dependencies by version</td></tr>
+    <tr><td>Evidence-based testing</td><td>Screenshot per step in a PDF, JUnit and JSON for CI and Jira</td></tr>
+  </table></div>
+
+  <h3>Run it</h3>
+  <p>Needs Docker. After cloning:</p>
+  <pre>BANCO_USUARIO=john BANCO_CLAVE=demo docker compose up --build --abort-on-container-exit --exit-code-from pruebas</pre>
+  <p><code>john</code>/<code>demo</code> is the public demo user that ParaBank ships. Copy the reports with <code>docker compose cp pruebas:/home/qa/app/results ./results</code> and clean up with <code>docker compose down -v</code>. Run a subset with <code>TAGS=@smoke</code> or <code>TAGS=@api,@smoke</code>.</p>
+  <p><a class="btn alt" href="https://github.com/reyalejandro/regresion-banca-cucumber">Source code and full README (Spanish, with English summary)</a></p>
+</section>
+</main>
+
+<footer class="muted">Alejandro Rey &middot; December 2026</footer>
+
+<script>
+fetch('report/summary.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); };
+  var ok = d.scenarios.filter(function (s) { return s.status === 'passed'; }).length;
+  var secs = d.scenarios.reduce(function (a, s) { return a + s.seconds; }, 0);
+  var rows = d.scenarios.map(function (s) {
+    return '<tr><td>' + esc(s.feature) + '</td><td>' + esc(s.scenario) + '</td><td>' + esc(s.tags.join(' ')) + '</td><td class="' + (s.status === 'passed' ? 'ok' : 'bad') + '">' + esc(s.status) + '</td><td>' + s.seconds.toFixed(2) + ' s</td></tr>';
+  }).join('');
+  document.getElementById('run').innerHTML =
+    '<div class="kpis"><div class="kpi"><b class="ok">' + ok + '/' + d.scenarios.length + '</b>scenarios passed</div>' +
+    '<div class="kpi"><b>' + secs.toFixed(1) + ' s</b>test time</div>' +
+    '<div class="kpi"><b>#' + esc(d.run_number) + '</b><a href="' + esc(d.run_url) + '">CI run</a></div>' +
+    '<div class="kpi"><b>' + esc(d.commit) + '</b>commit</div></div>' +
+    '<p class="muted">Generated ' + esc(new Date(d.generated).toUTCString()) + ' &middot; tags <code>' + esc(d.tags) + '</code></p>' +
+    '<div class="scroll"><table><tr><th>Feature</th><th>Scenario</th><th>Tags</th><th>Result</th><th>Time</th></tr>' + rows + '</table></div>';
+}).catch(function () {
+  document.getElementById('run').innerHTML = '<p class="muted">The report is published by the CI after a green run on main. Open the CI history from the badge above.</p>';
+});
+</script>
+</body>
+</html>

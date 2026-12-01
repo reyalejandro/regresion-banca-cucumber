@@ -1,5 +1,6 @@
 # Levanta el banco de demostración, un Selenium Grid y el ejecutor con docker compose y corre la regresión.
-# El reporte (PDF con una captura por paso, HTML, JSON y JUnit) queda como artefacto de la corrida.
+# El reporte (PDF con una captura por paso, HTML, JSON y JUnit) queda como artefacto de la corrida y,
+# si la regresión pasa en main, se publica en GitHub Pages bajo /report/ junto con site/index.html.
 name: Pruebas
 
 on:
@@ -53,6 +54,42 @@ jobs:
           EOF
           fi
 
+      - name: Armar la página con el último reporte
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          mkdir -p _site/report
+          cp site/index.html _site/
+          cp -r results/test-output/. _site/report/
+          cp results/ExtentPdf.pdf _site/report/
+          # Pages distingue mayúsculas (Extent escribe Index.html) y las capturas tienen que quedar dentro de /report/
+          mv _site/report/Index.html _site/report/index.html
+          sed -i 's#\.\./test-output/screenshots/#screenshots/#g' _site/report/index.html
+          python3 - <<'EOF'
+          import json, os, datetime
+          escenarios = []
+          for f in json.load(open('results/cucumber.json', encoding='utf-8')):
+              for e in f['elements']:
+                  if e.get('type') != 'scenario':
+                      continue
+                  estados = {p['result']['status'] for p in e['steps']}
+                  escenarios.append({
+                      'feature': f['name'], 'scenario': e['name'],
+                      'tags': [t['name'] for t in e.get('tags', []) if t['name'] in ('@api', '@smoke', '@regression')],
+                      'status': 'passed' if estados == {'passed'} else 'failed',
+                      'seconds': round(sum(p['result'].get('duration', 0) for p in e['steps']) / 1e9, 2)})
+          json.dump({'generated': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
+                     'run_url': f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+                     'run_number': os.environ['GITHUB_RUN_NUMBER'], 'commit': os.environ['GITHUB_SHA'][:7],
+                     'tags': os.environ['TAGS'], 'scenarios': escenarios},
+                    open('_site/report/summary.json', 'w', encoding='utf-8'), indent=1)
+          EOF
+
+      - name: Subir la página
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
       - name: Guardar el reporte
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -64,3 +101,20 @@ jobs:
       - name: Apagar el entorno
         if: always()
         run: docker compose down -v
+
+  # Publica la página sólo si la regresión pasó: la Home siempre muestra el último reporte en verde.
+  pages:
+    needs: regresion
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
