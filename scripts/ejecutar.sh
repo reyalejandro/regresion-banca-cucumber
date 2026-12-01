@@ -24,6 +24,9 @@ if [ -n "${SELENIUM_REMOTE_URL:-}" ]; then
   done
 fi
 
+# Datos conocidos antes de probar: ParaBank recarga sus clientes y cuentas de demostración
+curl -fsS -X POST -o /dev/null "${BANCO_URL}/services/bank/initializeDB" && echo "Base del banco inicializada"
+
 TAGS="${TAGS:-@regression}"
 EXPRESION="${TAGS//,/ or }"
 echo "Ejecutando: ${EXPRESION}"
