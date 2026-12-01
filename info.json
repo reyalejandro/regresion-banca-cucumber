@@ -1,16 +1,10 @@
 {
-     "fields": {
-        "project": {
-            "id": "10106",
-            "key": "LB"
-        },
-        "summary": "Pruebaderegresion",
-        "issuetype": {
-            "name": "Test Execution"
-        }
-    },
-
-    "xrayFields": {
-        "testPlanKey": "LB-543"
-    }
+  "fields": {
+    "project": { "key": "BANCO" },
+    "summary": "Regresión automatizada del home banking",
+    "issuetype": { "name": "Test Execution" }
+  },
+  "xrayFields": {
+    "testPlanKey": "BANCO-10"
+  }
 }

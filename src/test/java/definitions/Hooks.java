@@ -1,10 +1,10 @@
 package definitions;
 
+import static constans.Constant.URL_INICIO;
 
 import org.openqa.selenium.OutputType;
 import org.openqa.selenium.TakesScreenshot;
-import org.openqa.selenium.WebDriver;
-import static constans.Constant.URL_BANCO;
+
 import baseConfig.DriverContext;
 import constans.Navegador;
 import io.cucumber.java.After;
@@ -12,42 +12,31 @@ import io.cucumber.java.AfterStep;
 import io.cucumber.java.Before;
 import io.cucumber.java.Scenario;
 
-public class Hooks{
-	public WebDriver driver;
-	private Scenario scenario;
-	private static String takeEvidence;  
-	
-	static {
-		takeEvidence = System.getProperty("evidence", "fullEvidence");
-		
-	}
-	@Before
-    public void setUp(Scenario scenario)throws Throwable {
-	   this.scenario = scenario;
-       DriverContext.setUp(Navegador.Chrome, URL_BANCO);
-    }
+/** Abre y cierra el navegador en los escenarios de interfaz (los de @api no lo necesitan) y guarda la evidencia. */
+public class Hooks {
+	private static final String EVIDENCIA = System.getProperty("evidence", "fullEvidence");
 
-    
-	@After
-	public void tearDown(Scenario scenario){
+	@Before("not @api")
+	public void abrirNavegador() {
+		DriverContext.setUp(Navegador.Chrome, URL_INICIO);
+	}
+
+	@After("not @api")
+	public void cerrarNavegador() {
 		DriverContext.quitDriver();
-	
 	}
 
-	@AfterStep
-	public void capturarEvidencia() throws Exception{
-		if (this.scenario.isFailed()) {
-			generateEvidence("[FAIL] Scenario ScreenShots");
-		} else if (Hooks.takeEvidence.equalsIgnoreCase("fullEvidence")) {
-			generateEvidence("[SUCCESS] Step ScreenShots");
+	@AfterStep("not @api")
+	public void capturarEvidencia(Scenario scenario) {
+		if (scenario.isFailed()) {
+			adjuntar(scenario, "[FALLA] captura del paso");
+		} else if (EVIDENCIA.equalsIgnoreCase("fullEvidence")) {
+			adjuntar(scenario, "[OK] captura del paso");
 		}
 	}
-	
-	public void generateEvidence(String imageRefName) {
-		byte[] screenShot = ((TakesScreenshot) DriverContext.getDriver()).getScreenshotAs(OutputType.BYTES);
-		this.scenario.attach(screenShot, "image/png", imageRefName);
+
+	private void adjuntar(Scenario scenario, String nombre) {
+		byte[] captura = ((TakesScreenshot) DriverContext.getDriver()).getScreenshotAs(OutputType.BYTES);
+		scenario.attach(captura, "image/png", nombre);
 	}
-
-
-    
 }
