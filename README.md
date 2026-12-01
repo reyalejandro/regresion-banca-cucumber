@@ -2,13 +2,13 @@
 
 [![Pruebas](https://github.com/reyalejandro/regresion-banca-cucumber/actions/workflows/pruebas.yml/badge.svg)](https://github.com/reyalejandro/regresion-banca-cucumber/actions/workflows/pruebas.yml)
 
-**Último reporte real, sin instalar nada:** <https://reyalejandro.github.io/regresion-banca-cucumber/> (resumen de la corrida, reporte de Extent en [`/report/`](https://reyalejandro.github.io/regresion-banca-cucumber/report/) y PDF con capturas).
+**Último reporte real de la regresión completa en verde, sin instalar nada:** <https://reyalejandro.github.io/regresion-banca-cucumber/> (resumen de la corrida, reporte de Extent en [`/report/`](https://reyalejandro.github.io/regresion-banca-cucumber/report/) y PDF con capturas).
 
 Suite de regresión de un home banking (login, apertura de cuentas, transferencias y API REST) que corre entera en contenedores: el banco de demostración, un Selenium Grid y el ejecutor de pruebas se levantan con un comando, en tu máquina, en GitHub Actions o en Jenkins, y cada corrida deja un PDF con una captura por paso.
 
-> **English summary.** Banking regression suite (Cucumber + Selenium 4 + REST Assured, Java 17) running fully in containers: ParaBank (pinned by digest), a Selenium Grid and a non-root test-runner image, orchestrated with Docker Compose. GitHub Actions runs it on every push and weekly, publishing a PDF/HTML report with a screenshot per step; when `main` is green, the latest Extent report is deployed to GitHub Pages (https://reyalejandro.github.io/regresion-banca-cucumber/); a Jenkinsfile does the same with credentials from the Jenkins store and an optional Jira Xray Cloud import.
+> **English summary.** Banking regression suite (Cucumber + Selenium 4 + REST Assured, Java 17) running fully in containers: ParaBank (pinned by digest), a Selenium Grid and a non-root test-runner image, orchestrated with Docker Compose. GitHub Actions runs it on every push, pull request, weekly and on demand, publishing a PDF/HTML report with a screenshot per step; when the full regression (`@regression`) passes on `main`, a separate Pages workflow deploys the latest Extent report to GitHub Pages (https://reyalejandro.github.io/regresion-banca-cucumber/); a Jenkinsfile does the same with credentials from the Jenkins store and an optional Jira Xray Cloud import.
 
-**Origen.** Empezó en 2022 como el framework de regresión que armé en Tsoft para un banco de Chile, contra su sitio real. En 2026 lo hice genérico (sin datos del cliente, también en el historial) y lo pasé a [ParaBank](https://github.com/parasoft/parabank), el banco de demostración de Parasoft, para que cualquiera pueda correrlo.
+**Origen.** Empezó en 2022 como un framework de regresión de Tsoft para un banco de Chile, contra su sitio real; los 9 commits de 2022 vienen de una cuenta de GitHub que ya no existe. En diciembre de 2026 lo hice genérico (sin datos del cliente, también en el historial) y lo pasé a [ParaBank](https://github.com/parasoft/parabank), el banco de demostración de Parasoft, para que cualquiera pueda correrlo.
 
 ## Arquitectura
 
@@ -28,7 +28,8 @@ flowchart LR
   P -- "REST Assured" --> B
   P --> R["results/<br/>PDF, HTML, JSON, JUnit"]
   R --> A["Artefacto de la corrida"]
-  R -- "main en verde" --> G["GitHub Pages<br/>/report/"]
+  R -- "@regression en verde en main" --> PA["Artefacto pagina-report"]
+  PA -- "pages.yml" --> G["GitHub Pages<br/>/report/"]
   R -. "SUBIR_A_XRAY" .-> X["Jira Xray Cloud"]
 ```
 
@@ -41,8 +42,9 @@ flowchart LR
    - interfaz con Page Object y esperas explícitas ([`pages/`](src/test/java/pages)): login válido e inválido, apertura de una caja de ahorro y transferencia entre cuentas;
    - API con REST Assured ([`ApiSteps.java`](src/test/java/definitions/ApiSteps.java)): login y consulta de cuentas, sin abrir navegador (`@api`).
 5. **Evidencia:** un hook adjunta una captura después de cada paso de interfaz y Extent Reports arma el PDF y el HTML. Cucumber escribe además `cucumber.json` (para Xray) y `cucumber.xml` (JUnit, para Jenkins).
-6. **CI** ([`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml)): en cada push, en cada PR y todos los lunes. Acciones fijadas por SHA, permisos de sólo lectura, resumen de resultados en la corrida y reporte como artefacto por 14 días. Si la corrida es en `main` y pasa, arma la página ([`site/index.html`](site/index.html) más el reporte de Extent en `/report/` y un `summary.json` con cada escenario) y un segundo job, el único con permisos `pages: write` e `id-token: write`, la publica en GitHub Pages.
-7. **Jenkins** ([`Jenkinsfile`](Jenkinsfile)): parámetro `TAGS`, credenciales con `withCredentials` desde el almacén de Jenkins, reporte JUnit y artefactos archivados, entorno siempre bajado al final y carga opcional a Xray Cloud ([`scripts/subir-a-xray.sh`](scripts/subir-a-xray.sh)).
+6. **CI** ([`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml)): en cada push, en cada PR, todos los lunes y a mano (con tags a elección). Acciones fijadas por SHA, permisos de sólo lectura, resumen de resultados en la corrida y reporte como artefacto por 14 días. Si la regresión completa (`@regression`) pasa en `main`, guarda además el reporte de Extent con un `summary.json` de cada escenario como artefacto `pagina-report` (90 días). Las corridas parciales y las de PR no lo guardan.
+7. **Página** ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)): corre cuando `Pruebas` termina bien en `main`, cuando cambia `site/**` (aunque la suite esté en rojo) y a mano. Busca con `gh` la última corrida que tenga `pagina-report`, lo pone en `/report/` junto a [`site/index.html`](site/index.html) y lo publica con un job que es el único con `pages: write` e `id-token: write`.
+8. **Jenkins** ([`Jenkinsfile`](Jenkinsfile)), un pipeline aparte del de GitHub Actions: parámetro `TAGS`, credenciales con `withCredentials` desde el almacén de Jenkins, reporte JUnit y artefactos archivados, entorno siempre bajado al final y carga opcional a Xray Cloud ([`scripts/subir-a-xray.sh`](scripts/subir-a-xray.sh)).
 
 ## Inicio rápido
 
@@ -81,8 +83,9 @@ Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke` delante del comando. Si
 | Bash + curl | Shell y cliente HTTP | Esperas de disponibilidad, reinicio de la base, traducción de tags, carga a Xray | Pegamento sin pausas fijas |
 | jq | Procesador de JSON por línea de comandos | Arma el pedido de autenticación y lee la clave que devuelve Xray | JSON seguro en scripts |
 | Python 3 | Lenguaje de scripting | Resume `cucumber.xml` en la corrida y `cucumber.json` en `summary.json` para la página | Resultados legibles sin bajar artefactos |
-| GitHub Actions | Servicio de CI/CD | Corre la suite en push, PR y cada lunes; guarda el reporte; publica la página | Cada cambio se prueba solo |
-| GitHub Pages | Hosting estático | Sirve la página y el último reporte en verde | Evidencia pública y siempre actualizada |
+| GitHub Actions | Servicio de CI/CD | `pruebas.yml` corre la suite en push, PR, cada lunes y a mano; `pages.yml` publica la página | Cada cambio se prueba solo |
+| GitHub CLI (`gh`) | Cliente de GitHub por línea de comandos | En `pages.yml`, busca la última regresión completa en verde y baja su artefacto | Publicar la página sin volver a correr la suite |
+| GitHub Pages | Hosting estático | Sirve la página y el último reporte de la regresión completa en verde | Evidencia pública y siempre actualizada |
 | Jenkins | Servidor de CI | `Jenkinsfile` con parámetro `TAGS`, `withCredentials`, JUnit y artefactos | El mismo flujo para equipos que usan Jenkins |
 | Jira Xray Cloud + API de Jira | Gestión de pruebas en Jira | Importa `cucumber.json` como Test Execution y adjunta el PDF (opcional) | Trazabilidad de requisito a ejecución |
 
@@ -113,12 +116,14 @@ Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke` delante del comando. Si
 
 - **ParaBank en Docker en lugar de un sitio público:** la suite no depende de que un tercero esté arriba, y el CI prueba siempre la misma versión.
 - **Selenium Grid en un contenedor aparte:** el ejecutor no necesita navegador, y escalar es sumar nodos al Grid.
+- **La página en su propio workflow:** un cambio en `site/` se publica aunque la suite esté en rojo, y la Home nunca muestra una corrida parcial (otros tags) porque sólo la regresión completa en `main` guarda el reporte para la página.
 - **Cucumber 7.2 y el adaptador de Extent de 2022 se mantienen;** Selenium sí se actualizó a 4.33 (Java 17). El adaptador trae un Lombok viejo que rompe con Java 17, así que el compilador corre sin procesadores de anotaciones (`<proc>none</proc>`).
 
 ## Qué salió mal y cómo lo resolví
 
 - **La compilación falló en CI** con un `IllegalAccessError` de Lombok: venía como dependencia transitiva del adaptador de reportes. Se resolvió desactivando los procesadores de anotaciones, que el código no usa.
 - **El reporte de Extent no servía tal cual en GitHub Pages:** se llama `Index.html` (Pages distingue mayúsculas) y apunta las capturas con `../test-output/screenshots/`, que fuera de su carpeta no existe. El workflow lo renombra a `index.html` y corrige esas rutas al armar la página.
+- **La primera versión publicaba desde el mismo workflow de pruebas:** una corrida manual con `@api` en `main` reemplazaba el reporte completo por uno parcial, y un cambio en la página no salía mientras la suite estuviera en rojo. Se separó en `pages.yml` y sólo la regresión completa guarda el reporte.
 - **La prueba de API fallaba y la de interfaz no,** con el mismo usuario: la API corría primero y la base del banco todavía no tenía sus datos. Ahora el ejecutor llama a `initializeDB` antes de la suite.
 
 ## Qué mejoraría

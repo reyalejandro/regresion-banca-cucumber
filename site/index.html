@@ -27,6 +27,8 @@
   code, pre { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
   pre { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:12px; overflow-x:auto; }
   svg { width:100%; height:auto; }
+  .tall { display:none; max-width:420px; margin:0 auto; }
+  @media (max-width:640px) { .wide { display:none; } .tall { display:block; } }
   .box { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
   .lbl { fill:var(--fg); font:600 13px system-ui,sans-serif; } .sub { fill:var(--muted); font:12px system-ui,sans-serif; }
   .flow { stroke:var(--acc); stroke-width:2; fill:none; stroke-dasharray:6 6; animation:dash 1.2s linear infinite; }
@@ -47,8 +49,8 @@
 
 <main>
 <section id="home">
-  <h2>Home: the latest real run</h2>
-  <p>Everything below comes from the last green run of the CI on <code>main</code>: the pipeline starts ParaBank, a Selenium Grid and the test runner with Docker Compose, runs the suite, and publishes the report here.</p>
+  <h2>Home: the latest full green run</h2>
+  <p>Everything below comes from the latest green run of the full regression (<code>@regression</code>) by GitHub Actions on <code>main</code>: the pipeline starts ParaBank, a Selenium Grid and the test runner with Docker Compose, runs the suite, and the report is published here. Partial runs (other tags) and pull request runs are never published.</p>
   <div class="card" id="run"><p class="muted">Loading the latest report&hellip;</p></div>
   <p>
     <a class="btn" href="report/">Open the full Extent report</a>
@@ -57,32 +59,51 @@
   <p class="muted">Scenario names are in Spanish, as written in the Gherkin feature files.</p>
 
   <h3>How a run works</h3>
-  <svg viewBox="0 0 900 230" role="img" aria-label="CI triggers docker compose; the test runner drives Chrome on Selenium Grid and calls the ParaBank API; reports go to GitHub Pages">
-    <rect class="box" x="10" y="85" width="140" height="60" rx="8"/><text class="lbl" x="80" y="112" text-anchor="middle">GitHub Actions</text><text class="sub" x="80" y="130" text-anchor="middle">push / weekly / Jenkins</text>
-    <rect class="box" x="200" y="85" width="150" height="60" rx="8"/><text class="lbl" x="275" y="112" text-anchor="middle">Test runner</text><text class="sub" x="275" y="130" text-anchor="middle">Maven, JDK 17, non-root</text>
+  <!-- Wide diagram for desktop; a vertical one replaces it on phones so labels stay readable. -->
+  <svg class="wide" viewBox="0 0 900 230" role="img" aria-label="GitHub Actions (push, pull request, weekly, manual) or Jenkins, as a separate pipeline, start docker compose; the test runner drives Chrome on Selenium Grid and calls the ParaBank API; GitHub Actions publishes full green runs on main to GitHub Pages">
+    <rect class="box" x="10" y="20" width="160" height="72" rx="8"/><text class="lbl" x="90" y="46" text-anchor="middle">GitHub Actions</text><text class="sub" x="90" y="64" text-anchor="middle">push · PR · weekly</text><text class="sub" x="90" y="80" text-anchor="middle">manual (any tags)</text>
+    <rect class="box" x="10" y="140" width="160" height="60" rx="8"/><text class="lbl" x="90" y="166" text-anchor="middle">Jenkins</text><text class="sub" x="90" y="184" text-anchor="middle">separate pipeline</text>
+    <rect class="box" x="210" y="85" width="150" height="60" rx="8"/><text class="lbl" x="285" y="112" text-anchor="middle">Test runner</text><text class="sub" x="285" y="130" text-anchor="middle">Maven, JDK 17, non-root</text>
     <rect class="box" x="420" y="15" width="160" height="60" rx="8"/><text class="lbl" x="500" y="42" text-anchor="middle">Selenium Grid</text><text class="sub" x="500" y="60" text-anchor="middle">headless Chrome</text>
     <rect class="box" x="650" y="85" width="150" height="60" rx="8"/><text class="lbl" x="725" y="112" text-anchor="middle">ParaBank</text><text class="sub" x="725" y="130" text-anchor="middle">pinned by digest</text>
     <rect class="box pulse" x="420" y="160" width="160" height="60" rx="8"/><text class="lbl" x="500" y="187" text-anchor="middle">Reports</text><text class="sub" x="500" y="205" text-anchor="middle">HTML, PDF, JSON, JUnit</text>
-    <path class="flow" d="M150 115 H200"/>
-    <path class="flow" d="M350 105 C390 105 390 45 420 45"/>
+    <path class="flow" d="M170 56 C190 56 190 105 210 105"/>
+    <path class="flow" d="M170 170 C190 170 190 125 210 125"/>
+    <path class="flow" d="M360 105 C390 105 390 45 420 45"/>
     <path class="flow" d="M580 45 C620 45 620 105 650 105"/>
-    <path class="flow" d="M350 120 H650"/><text class="sub" x="500" y="114" text-anchor="middle">REST Assured (API)</text>
-    <path class="flow" d="M350 135 C390 135 390 190 420 190"/>
-    <path class="flow" d="M580 190 H840"/><text class="sub" x="710" y="183" text-anchor="middle">this page (GitHub Pages)</text>
+    <path class="flow" d="M360 120 H650"/><text class="sub" x="505" y="114" text-anchor="middle">REST Assured (API)</text>
+    <path class="flow" d="M360 135 C390 135 390 190 420 190"/>
+    <path class="flow" d="M580 190 H860"/><text class="sub" x="720" y="183" text-anchor="middle">this page (Actions, main, full run)</text>
+  </svg>
+  <svg class="tall" viewBox="0 0 360 500" role="img" aria-label="GitHub Actions (push, pull request, weekly, manual) or Jenkins, as a separate pipeline, start docker compose; the test runner drives Chrome on Selenium Grid and calls the ParaBank API; GitHub Actions publishes full green runs on main to GitHub Pages">
+    <rect class="box" x="10" y="10" width="200" height="58" rx="8"/><text class="lbl" x="110" y="34" text-anchor="middle">GitHub Actions</text><text class="sub" x="110" y="54" text-anchor="middle">push · PR · weekly · manual</text>
+    <rect class="box" x="220" y="10" width="130" height="58" rx="8"/><text class="lbl" x="285" y="34" text-anchor="middle">Jenkins</text><text class="sub" x="285" y="54" text-anchor="middle">separate pipeline</text>
+    <rect class="box" x="70" y="110" width="220" height="58" rx="8"/><text class="lbl" x="180" y="134" text-anchor="middle">Test runner</text><text class="sub" x="180" y="154" text-anchor="middle">Maven, JDK 17, non-root</text>
+    <rect class="box" x="10" y="215" width="140" height="58" rx="8"/><text class="lbl" x="80" y="239" text-anchor="middle">Selenium Grid</text><text class="sub" x="80" y="259" text-anchor="middle">headless Chrome</text>
+    <rect class="box pulse" x="210" y="215" width="140" height="58" rx="8"/><text class="lbl" x="280" y="239" text-anchor="middle">Reports</text><text class="sub" x="280" y="259" text-anchor="middle">HTML, PDF, JSON</text>
+    <rect class="box" x="70" y="325" width="220" height="58" rx="8"/><text class="lbl" x="180" y="349" text-anchor="middle">ParaBank</text><text class="sub" x="180" y="369" text-anchor="middle">pinned by digest</text>
+    <rect class="box" x="70" y="430" width="220" height="58" rx="8"/><text class="lbl" x="180" y="454" text-anchor="middle">GitHub Pages</text><text class="sub" x="180" y="474" text-anchor="middle">this page (main, full run)</text>
+    <path class="flow" d="M110 68 V110"/>
+    <path class="flow" d="M285 68 C285 90 260 90 260 110"/>
+    <path class="flow" d="M120 168 C120 190 80 190 80 215"/>
+    <path class="flow" d="M240 168 C240 190 280 190 280 215"/>
+    <path class="flow" d="M180 168 V325"/><text class="sub" x="186" y="300">REST Assured</text>
+    <path class="flow" d="M80 273 C80 300 120 300 120 325"/>
+    <path class="flow" d="M330 273 V459 H290"/>
   </svg>
   <ol>
     <li><b>Docker Compose</b> starts ParaBank, a Selenium Grid and the test runner on an internal network (no ports exposed to the host).</li>
     <li>The runner waits until the bank answers and the Grid reports <code>"ready": true</code>, then resets the bank database to known data.</li>
     <li><b>Cucumber</b> runs the Gherkin scenarios: UI ones drive Chrome on the Grid through Page Objects; <code>@api</code> ones call the REST API with REST Assured.</li>
     <li>A hook attaches a screenshot after every UI step; Extent Reports builds the HTML and PDF; Cucumber writes JSON (for Jira Xray) and JUnit XML (for Jenkins).</li>
-    <li>If the run passes on <code>main</code>, a second job with only Pages permissions publishes the report here.</li>
+    <li>If the full regression passes on <code>main</code>, the report is saved as an artifact and a separate Pages workflow (the only one with Pages permissions) publishes it here. That workflow also runs when this page changes, reusing the latest green report.</li>
   </ol>
 </section>
 
 <section id="about">
   <h2>About</h2>
   <h3>What it is</h3>
-  <p>A regression suite for a home banking: login (valid and invalid), opening a savings account, transferring between own accounts, and the same rules checked directly against the REST API. It started in 2022 as the regression framework I built at Tsoft for a bank in Chile, against its real site. In 2026 I made it generic (no client data, also removed from the Git history) and moved it to ParaBank, Parasoft's public demo bank, so anyone can run it.</p>
+  <p>A regression suite for a home banking: login (valid and invalid), opening a savings account, transferring between own accounts, and the same rules checked directly against the REST API. It started in 2022 as a Tsoft regression framework for a bank in Chile, against its real site; the 2022 commits come from a GitHub account that no longer exists. In December 2026 I made it generic (no client data, also removed from the Git history) and moved it to ParaBank, Parasoft's public demo bank, so anyone can run it.</p>
 
   <h3>Architecture</h3>
   <p>Three containers on one Compose network: <code>parabank</code> (the system under test, image pinned by digest), <code>selenium</code> (standalone Chrome Grid) and <code>pruebas</code> (Maven + JDK 17 runner, non-root user). The same <code>docker compose</code> command runs locally, in GitHub Actions and in Jenkins. Credentials always come from environment variables or the CI secret store.</p>
@@ -100,9 +121,10 @@
     <tr><td>ParaBank</td><td>Parasoft's demo bank</td><td>System under test, image pinned by digest</td><td>Realistic banking flows anyone can run</td></tr>
     <tr><td>Docker + Docker Compose</td><td>Containers and multi-container orchestration</td><td>Builds the runner image and starts the whole environment with one command</td><td>Disposable, identical environment everywhere</td></tr>
     <tr><td>Bash + curl</td><td>Shell scripting and HTTP client</td><td>Readiness checks, DB reset, tag translation, Xray upload</td><td>Glue that avoids flaky fixed sleeps</td></tr>
-    <tr><td>GitHub Actions</td><td>CI/CD service</td><td>Runs the suite on push, PR and every Monday; saves the report; deploys this page</td><td>Every change is tested automatically</td></tr>
-    <tr><td>GitHub Pages</td><td>Static hosting</td><td>Serves this page and the latest green report</td><td>Shareable, always-current evidence</td></tr>
+    <tr><td>GitHub Actions</td><td>CI/CD service</td><td>Runs the suite on push, PR, every Monday and on demand; saves the report; a separate workflow deploys this page</td><td>Every change is tested automatically</td></tr>
+    <tr><td>GitHub Pages</td><td>Static hosting</td><td>Serves this page and the latest full green report</td><td>Shareable, always-current evidence</td></tr>
     <tr><td>Python</td><td>Scripting language</td><td>Turns JUnit XML and Cucumber JSON into the run summary and <code>summary.json</code></td><td>Readable results without opening artifacts</td></tr>
+    <tr><td>GitHub CLI (<code>gh</code>)</td><td>Command-line client for GitHub</td><td>The Pages workflow finds the latest full green run and downloads its report artifact</td><td>Publishes the page without rerunning the suite</td></tr>
     <tr><td>Jenkins</td><td>CI server</td><td><code>Jenkinsfile</code> with a <code>TAGS</code> parameter, <code>withCredentials</code>, JUnit and archived artifacts</td><td>Same pipeline for teams on Jenkins</td></tr>
     <tr><td>Jira Xray Cloud + jq</td><td>Test management for Jira and a JSON CLI</td><td>Optional import of the Cucumber JSON as a Test Execution, PDF attached</td><td>Traceability from requirement to run</td></tr>
   </table></div>
