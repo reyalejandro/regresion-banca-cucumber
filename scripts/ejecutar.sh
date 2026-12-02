@@ -32,3 +32,9 @@ EXPRESION="${TAGS//,/ or }"
 echo "Ejecutando: ${EXPRESION}"
 
 mvn -B test -Dcucumber.filter.tags="${EXPRESION}"
+
+# Cucumber termina en verde si la expresión no coincide con ningún escenario (por ejemplo @smok): eso es un error
+if grep -Eq '<testsuite[^>]* tests="0"' results/cucumber.xml; then
+  echo "No hay escenarios con los tags ${EXPRESION}" >&2
+  exit 1
+fi
