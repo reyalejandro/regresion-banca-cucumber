@@ -10,7 +10,6 @@ import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.remote.RemoteWebDriver;
 
 import constans.Constant;
-import constans.Navegador;
 
 /**
  * Crea el navegador. Con SELENIUM_REMOTE_URL usa el Selenium Grid (así corre en Docker y en CI);
@@ -19,8 +18,7 @@ import constans.Navegador;
 public class DriverManager {
 	private WebDriver driver;
 
-	protected void resolveDriver(Navegador nav, String ambURL) {
-		if (nav != Navegador.Chrome) throw new IllegalArgumentException("Navegador no soportado: " + nav);
+	protected void resolveDriver(String ambURL) {
 		ChromeOptions opciones = new ChromeOptions();
 		opciones.addArguments("--headless=new", "--window-size=1366,900", "--disable-dev-shm-usage", "--no-sandbox");
 		try {

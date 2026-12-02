@@ -6,7 +6,6 @@ package constans;
  * SELENIUM_REMOTE_URL, si existe, usa un Selenium Grid en lugar de un Chrome local.
  */
 public class Constant {
-	public static final String RESULTS_PATH = System.getProperty("user.dir") + "/results";
 	public static final String URL_BANCO = config("BANCO_URL", "http://localhost:8080/parabank");
 	public static final String URL_INICIO = URL_BANCO + "/index.htm";
 	public static final String URL_API = URL_BANCO + "/services/bank";
