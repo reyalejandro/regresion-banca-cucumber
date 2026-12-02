@@ -6,7 +6,10 @@ name: Pruebas
 
 on:
   push:
+    branches: [main]
+    paths-ignore: ['site/**', '**.md', '.github/workflows/pages.yml']
   pull_request:
+    paths-ignore: ['site/**', '**.md', '.github/workflows/pages.yml']
   schedule:
     - cron: '17 9 * * 1' # lunes: detecta si cambió algo afuera (imágenes, sitio) aunque no haya commits
   workflow_dispatch:
@@ -28,10 +31,9 @@ jobs:
     timeout-minutes: 20
     env:
       TAGS: ${{ inputs.tags || '@regression' }}
-      # Secretos del repo si existen; si no, el usuario público que trae el demo de ParaBank (así corre también en forks).
-      # Con un sistema real sólo irían los secretos.
-      BANCO_USUARIO: ${{ secrets.BANCO_USUARIO || 'john' }}
-      BANCO_CLAVE: ${{ secrets.BANCO_CLAVE || 'demo' }}
+      # Secretos del repo si existen; vacíos (forks), docker-compose.yml usa el usuario público del demo de ParaBank.
+      BANCO_USUARIO: ${{ secrets.BANCO_USUARIO }}
+      BANCO_CLAVE: ${{ secrets.BANCO_CLAVE }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +67,21 @@ jobs:
           mv _site/report/Index.html _site/report/index.html
           sed -i 's#\.\./test-output/screenshots/#screenshots/#g' _site/report/index.html
           python3 - <<'EOF'
-          import json, os, datetime
+          import json, os, datetime, re
+          # Extent carga JS y CSS de CDNs: se fijan por SHA completo con SRI (stackpath está discontinuado).
+          cdn = 'https://cdn.jsdelivr.net/gh/extent-framework/extent-github-cdn@'
+          spark = cdn + 'd6562a79075e061305ccfdb82f01e5e195e2d307/spark/'
+          fijos = [
+              (spark + 'css/spark-style.css', spark + 'css/spark-style.css', 'sha384-83jfX6pFtLoiEJcNmVjKI9Z1XGfMW1JjFAj9jWwwX2jJRyMM3oVYRyb75Ji2CRz8'),
+              (spark + 'js/spark-script.js', spark + 'js/spark-script.js', 'sha384-zuJ13gKpIAUoE+ur1x4pPpaQ29FQPJy2X3p4KT/01E2Vi2xhGnRv8J+2xC8MIuAZ'),
+              (cdn + '7cc78ce/spark/js/jsontree.js', cdn + '7cc78ce6dd16917aa00030c68ca51a8b3ef3b7ed/spark/js/jsontree.js', 'sha384-F0ZpejM8+mOfwlJpdB0mc1EMLEEssrBsKHk4RMKSRCahzUhuOHBNK66iPqwx5stn'),
+              ('https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css', 'https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css', 'sha384-wvfXpqpZZVQGK6TAh5PVlGOfQNHSoD2xbE+QkPxCAFlNEevoEH3Sl0sibVcOQVnN')]
+          html = open('_site/report/index.html', encoding='utf-8').read()
+          for viejo, nuevo, sri in fijos:
+              html = html.replace(f'"{viejo}"', f'"{nuevo}" integrity="{sri}" crossorigin="anonymous"')
+          sueltos = [t for t in re.findall(r'<(?:script|link)[^>]*>', html) if re.search(r'(?:src|href)="https?://[^"]+\.(?:js|css)"', t) and 'integrity=' not in t]
+          assert not sueltos, f'Recursos externos sin SRI (¿cambió Extent?): {sueltos}'
+          open('_site/report/index.html', 'w', encoding='utf-8').write(html)
           escenarios = []
           for f in json.load(open('results/cucumber.json', encoding='utf-8')):
               for e in f['elements']:
@@ -99,6 +115,14 @@ jobs:
           name: reporte-${{ github.run_number }}
           path: results/
           retention-days: 14
+
+      # Un filtro de tags mal escrito (por ejemplo @smok) no puede terminar en verde con 0 escenarios
+      - name: Una expresión sin escenarios tiene que fallar
+        run: |
+          if docker compose run --rm -e TAGS=@no-existe pruebas > sin-escenarios.log 2>&1; then
+            cat sin-escenarios.log; echo "::error::TAGS=@no-existe terminó en verde"; exit 1
+          fi
+          grep 'No hay escenarios' sin-escenarios.log
 
       - name: Apagar el entorno
         if: always()
