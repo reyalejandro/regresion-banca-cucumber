@@ -8,7 +8,7 @@ Suite de regresión de un home banking (login, apertura de cuentas, transferenci
 
 > **English summary.** Banking regression suite (Cucumber + Selenium 4 + REST Assured, Java 17) running fully in containers: ParaBank (pinned by digest), a Selenium Grid and a non-root test-runner image, orchestrated with Docker Compose. GitHub Actions runs it on every push to `main`, every pull request, weekly and on demand, publishing a PDF/HTML report with a screenshot per step; when the full regression (`@regression`) passes on `main`, a separate Pages workflow deploys the latest Extent report to GitHub Pages (https://reyalejandro.github.io/regresion-banca-cucumber/); a Jenkinsfile does the same with credentials from the Jenkins store and an optional Jira Xray Cloud import.
 
-**Origen.** Empezó en 2022 como un framework de regresión de Tsoft para un banco de Chile, contra su sitio real; los 9 commits de 2022 los hice yo desde una cuenta de GitHub anterior, que ya no existe. Después lo hice genérico (sin datos del cliente) y lo pasé a [ParaBank](https://github.com/parasoft/parabank), el banco de demostración de Parasoft, para que cualquiera pueda correrlo.
+**Origen.** Empezó como un framework de regresión de Tsoft para un banco de Chile, contra su sitio real; los 9 commits del código original los hice yo desde una cuenta de GitHub anterior, que ya no existe. Después lo hice genérico (sin datos del cliente) y lo pasé a [ParaBank](https://github.com/parasoft/parabank), el banco de demostración de Parasoft, para que cualquiera pueda correrlo.
 
 ## Arquitectura
 
@@ -138,7 +138,7 @@ Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke` delante del comando. Si
 - **ParaBank en Docker en lugar de un sitio público:** la suite no depende de que un tercero esté arriba, y el CI prueba siempre la misma versión.
 - **Selenium Grid en un contenedor aparte:** el ejecutor no necesita navegador, y escalar es sumar nodos al Grid.
 - **La página en su propio workflow:** un cambio en `site/` se publica aunque la suite esté en rojo, y la Home nunca muestra una corrida parcial (otros tags) porque sólo la regresión completa en `main` guarda el reporte para la página.
-- **Cucumber 7.2 y el adaptador de Extent de 2022 se mantienen;** Selenium sí se actualizó a 4.33 (Java 17). El adaptador trae un Lombok viejo que rompe con Java 17, así que el compilador corre sin procesadores de anotaciones (`<proc>none</proc>`).
+- **Cucumber 7.2 y el adaptador de Extent del código original se mantienen;** Selenium sí se actualizó a 4.33 (Java 17). El adaptador trae un Lombok viejo que rompe con Java 17, así que el compilador corre sin procesadores de anotaciones (`<proc>none</proc>`).
 
 ## Qué salió mal y cómo lo resolví
 
@@ -146,6 +146,9 @@ Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke` delante del comando. Si
 - **El reporte de Extent no servía tal cual en GitHub Pages:** se llama `Index.html` (Pages distingue mayúsculas) y apunta las capturas con `../test-output/screenshots/`, que fuera de su carpeta no existe. El workflow lo renombra a `index.html` y corrige esas rutas al armar la página.
 - **La primera versión publicaba desde el mismo workflow de pruebas:** una corrida manual con `@api` en `main` reemplazaba el reporte completo por uno parcial, y un cambio en la página no salía mientras la suite estuviera en rojo. Se separó en `pages.yml` y sólo la regresión completa guarda el reporte.
 - **La prueba de API fallaba y la de interfaz no,** con el mismo usuario: la API corría primero y la base del banco todavía no tenía sus datos. Ahora el ejecutor llama a `initializeDB` antes de la suite.
+- **Un filtro de tags mal escrito (`@smok`) terminaba en verde con 0 pruebas.** Primero se agregó el control en `ejecutar.sh`; después se vio que con 0 escenarios el adaptador de Extent puede cortar antes de que se escriba `cucumber.xml`, así que ahora se exige al menos un escenario en el JUnit, y el CI comprueba que `@no-existe` falle.
+- **La carga a Xray desde Jenkins no encontraba el reporte,** que quedaba dentro del contenedor, y pasaba los secretos como argumentos de `curl`, visibles con `ps`. Ahora copia el reporte antes y manda los secretos por stdin.
+- **`docker compose cp` y `docker compose down` exigían las variables del usuario.** Se les dio el valor por defecto `john`/`demo` en `docker-compose.yml`.
 
 ## Qué mejoraría
 

@@ -4,9 +4,9 @@ Guía para reconstruir el proyecto desde una carpeta vacía, en el orden en que 
 
 ## Qué es original y qué se agregó después
 
-El proyecto empezó en 2022 como un framework de regresión de Tsoft para un banco de Chile, contra su sitio real. Más tarde se hizo genérico, se pasó a ParaBank y se sumó todo lo de contenedores y CI.
+El proyecto empezó como un framework de regresión de Tsoft para un banco de Chile, contra su sitio real. Más tarde se hizo genérico, se pasó a ParaBank y se sumó todo lo de contenedores y CI.
 
-| Parte | Original (2022, Tsoft) | Agregado después |
+| Parte | Original (Tsoft) | Agregado después |
 |---|---|---|
 | Maven + Cucumber 7.2.3 + JUnit 4 + PicoContainer | Sí, con Java 8 | Java 17 y `<proc>none</proc>` |
 | Selenium | 4.1.3 con WebDriverManager, contra el sitio del banco | 4.33, Selenium Grid en contenedor o Chrome local con Selenium Manager |
@@ -32,7 +32,7 @@ No hace falta instalar Java, Maven ni Chrome: todo corre en contenedores.
 
 ### 1. El proyecto Maven: `pom.xml`
 
-Se crea primero porque define con qué se compila y qué librerías hay. Dependencias, todas con versión fija y `scope` `test`: `selenium-java` 4.33.0, `cucumber-java`, `cucumber-junit` y `cucumber-picocontainer` 7.2.3, `extentreports-cucumber7-adapter` 1.3.2 y `rest-assured` 5.0.1. Propiedades: UTF-8 y `maven.compiler.release` 17. Plugins: `maven-compiler-plugin` 3.13.0 con `<proc>none</proc>` (ver «Errores en el camino») y `maven-surefire-plugin` 3.2.5.
+Se crea primero porque define con qué se compila y qué librerías hay. Dependencias, todas con versión fija y `scope` `test`: `selenium-java` 4.33.0, `cucumber-java`, `cucumber-junit` y `cucumber-picocontainer` 7.2.3, `extentreports-cucumber7-adapter` 1.3.2 y `rest-assured` 5.0.1. Propiedades: UTF-8 y `maven.compiler.release` 17. Plugins: `maven-compiler-plugin` 3.13.0 con `<proc>none</proc>` (ver «Qué salió mal y cómo lo resolví» en el README) y `maven-surefire-plugin` 3.2.5.
 
 Todavía no hay nada que correr: la descarga de dependencias se comprueba en el paso 9.
 
@@ -171,15 +171,7 @@ Las credenciales se cargan en el almacén de Jenkins con esos IDs; nunca en el r
 
 ## Errores en el camino
 
-De la sección «Qué salió mal» del README y del historial de commits:
-
-- **La compilación falló en CI con un `IllegalAccessError` de Lombok.** Venía como dependencia transitiva del adaptador de Extent y no funciona con Java 17. Se resolvió con `<proc>none</proc>`: el código no usa procesadores de anotaciones.
-- **La prueba de API fallaba y la de interfaz no, con el mismo usuario.** La API corría primero y la base del banco todavía no tenía sus datos. Ahora `ejecutar.sh` llama a `initializeDB` antes de la suite.
-- **El reporte de Extent no servía tal cual en GitHub Pages.** Se llama `Index.html` (Pages distingue mayúsculas) y apunta las capturas a `../test-output/screenshots/`, que fuera de su carpeta no existe. El CI lo renombra y corrige esas rutas.
-- **La primera versión publicaba la página desde el workflow de pruebas.** Una corrida manual con `@api` reemplazaba el reporte completo por uno parcial, y un cambio en la página no salía mientras la suite estuviera en rojo. Se separó en `pages.yml` y sólo la regresión completa en `main` guarda el reporte.
-- **Un filtro de tags mal escrito (`@smok`) terminaba en verde con 0 pruebas.** Primero se agregó el control en `ejecutar.sh`; después se vio que con 0 escenarios el adaptador de Extent puede cortar antes de que se escriba `cucumber.xml`, así que ahora se exige al menos un escenario en el JUnit, y el CI comprueba que `@no-existe` falle.
-- **La carga a Xray desde Jenkins no encontraba el reporte,** que quedaba dentro del contenedor, y pasaba los secretos como argumentos de `curl`, visibles con `ps`. Ahora copia el reporte antes y manda los secretos por stdin.
-- **`docker compose cp` y `docker compose down` exigían las variables del usuario.** Se les dio el valor por defecto `john`/`demo` en `docker-compose.yml`.
+Están en un solo lugar: la sección [«Qué salió mal y cómo lo resolví»](../README.md#qué-salió-mal-y-cómo-lo-resolví) del README.
 
 ## Cómo saber que quedó bien
 
