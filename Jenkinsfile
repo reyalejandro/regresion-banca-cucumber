@@ -29,8 +29,10 @@ pipeline {
     }
 
     stage('Xray') {
+      // Necesita jq en el agente. El reporte queda dentro del contenedor (no hay volumen): se copia antes de subirlo.
       when { expression { params.SUBIR_A_XRAY } }
       steps {
+        sh 'mkdir -p results && docker compose cp pruebas:/home/qa/app/results/. results/'
         withCredentials([usernamePassword(credentialsId: 'xray-api', usernameVariable: 'XRAY_CLIENT_ID', passwordVariable: 'XRAY_CLIENT_SECRET'),
                          string(credentialsId: 'jira-basic', variable: 'JIRA_BASIC'),
                          string(credentialsId: 'jira-sitio', variable: 'JIRA_SITIO')]) {
