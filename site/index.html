@@ -12,8 +12,9 @@
   body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   header, main, footer { max-width:960px; margin:0 auto; padding:0 16px; }
   header { padding-top:24px; }
-  nav a { margin-right:16px; color:var(--acc); text-decoration:none; font-weight:600; }
-  h1 { font-size:1.7rem; margin:.4em 0 .2em; } h2 { margin-top:2em; border-bottom:1px solid var(--line); padding-bottom:.2em; } h3 { margin-bottom:.3em; }
+  a { color:var(--acc); }
+  nav a { margin-right:16px; text-decoration:none; font-weight:600; }
+  h1 { font-size:2.2rem; margin:.4em 0 .2em; } h2 { margin-top:2em; border-bottom:1px solid var(--line); padding-bottom:.2em; } h3 { margin-bottom:.3em; }
   .muted { color:var(--muted); }
   .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin:16px 0; }
   .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:12px; }
@@ -22,6 +23,7 @@
   .btn { display:inline-block; margin:6px 8px 6px 0; padding:10px 14px; border-radius:6px; background:var(--acc); color:var(--on-acc); text-decoration:none; font-weight:600; }
   .btn.alt { background:transparent; color:var(--acc); border:1px solid var(--acc); }
   .scroll { overflow-x:auto; }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   table { border-collapse:collapse; width:100%; font-size:.93rem; }
   th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
   code, pre { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
@@ -29,6 +31,7 @@
   svg { width:100%; height:auto; }
   .tall { display:none; max-width:420px; margin:0 auto; }
   @media (max-width:640px) { .wide { display:none; } .tall { display:block; } }
+  .tall .lbl { font-size:14px; } .tall .sub { font-size:13px; } /* >= 12 px rendered on a 390 px phone */
   .box { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
   .lbl { fill:var(--fg); font:600 13px system-ui,sans-serif; } .sub { fill:var(--muted); font:12px system-ui,sans-serif; }
   .flow { stroke:var(--acc); stroke-width:2; fill:none; stroke-dasharray:6 6; animation:dash 1.2s linear infinite; }
@@ -109,7 +112,8 @@
   <p>Three containers on one Compose network: <code>parabank</code> (the system under test, image pinned by digest), <code>selenium</code> (standalone Chrome Grid) and <code>pruebas</code> (Maven + JDK 17 runner, non-root user). The same <code>docker compose</code> command runs locally, in GitHub Actions and in Jenkins. Credentials always come from environment variables or the CI secret store.</p>
 
   <h3>Tools</h3>
-  <div class="scroll"><table>
+  <div class="scroll" tabindex="0" role="region" aria-label="Tools table"><table>
+    <caption class="sr">Tools used in the project</caption>
     <tr><th>Tool</th><th>What it is</th><th>What it does here</th><th>Why it is useful</th></tr>
     <tr><td>Java 17 + Maven</td><td>Language and build tool</td><td>Compiles and runs the suite (<code>mvn test</code>), resolves dependencies</td><td>Reproducible builds with pinned versions</td></tr>
     <tr><td>Cucumber 7 + Gherkin</td><td>BDD framework and its plain-language syntax</td><td>Scenarios written as Given/When/Then, filtered by tags (<code>@smoke</code>, <code>@api</code>, <code>@regression</code>)</td><td>Business and QA read the same spec that runs</td></tr>
@@ -121,7 +125,7 @@
     <tr><td>ParaBank</td><td>Parasoft's demo bank</td><td>System under test, image pinned by digest</td><td>Realistic banking flows anyone can run</td></tr>
     <tr><td>Docker + Docker Compose</td><td>Containers and multi-container orchestration</td><td>Builds the runner image and starts the whole environment with one command</td><td>Disposable, identical environment everywhere</td></tr>
     <tr><td>Bash + curl</td><td>Shell scripting and HTTP client</td><td>Readiness checks, DB reset, tag translation, Xray upload</td><td>Glue that avoids flaky fixed sleeps</td></tr>
-    <tr><td>GitHub Actions</td><td>CI/CD service</td><td>Runs the suite on push, PR, every Monday and on demand; saves the report; a separate workflow deploys this page</td><td>Every change is tested automatically</td></tr>
+    <tr><td>GitHub Actions</td><td>CI/CD service</td><td>Runs the suite on every push to <code>main</code>, every PR, every Monday and on demand; saves the report; a separate workflow deploys this page</td><td>Every change is tested automatically</td></tr>
     <tr><td>GitHub Pages</td><td>Static hosting</td><td>Serves this page and the latest full green report</td><td>Shareable, always-current evidence</td></tr>
     <tr><td>Python</td><td>Scripting language</td><td>Turns JUnit XML and Cucumber JSON into the run summary and <code>summary.json</code></td><td>Readable results without opening artifacts</td></tr>
     <tr><td>GitHub CLI (<code>gh</code>)</td><td>Command-line client for GitHub</td><td>The Pages workflow finds the latest full green run and downloads its report artifact</td><td>Publishes the page without rerunning the suite</td></tr>
@@ -130,7 +134,8 @@
   </table></div>
 
   <h3>Methodologies and practices</h3>
-  <div class="scroll"><table>
+  <div class="scroll" tabindex="0" role="region" aria-label="Methodologies table"><table>
+    <caption class="sr">Methodologies and practices applied</caption>
     <tr><th>Practice</th><th>How it is applied</th></tr>
     <tr><td>BDD (Behaviour-Driven Development)</td><td>Features in Gherkin with Jira keys as tags (<code>@TEST_BANCO-2</code>) so Xray links each scenario to its test</td></tr>
     <tr><td>Page Object Model</td><td><code>LoginPage</code> and <code>CuentasPage</code> hold locators and actions; steps only express intent</td></tr>
@@ -139,14 +144,14 @@
     <tr><td>Infrastructure as code</td><td>The test environment lives in <code>docker-compose.yml</code>, <code>Dockerfile</code> and the pipelines</td></tr>
     <tr><td>Ephemeral environments</td><td>Each run creates and destroys the whole stack (<code>down -v</code>) and resets the bank data</td></tr>
     <tr><td>DevSecOps / least privilege</td><td>Non-root runner, actions pinned by SHA, read-only token, Pages permissions only in the deploy job, credentials only from secret stores</td></tr>
-    <tr><td>Reproducibility</td><td>ParaBank pinned by digest, Grid image by tag, dependencies by version</td></tr>
+    <tr><td>Reproducibility</td><td>ParaBank, the Grid and the runner base image pinned by digest, dependencies by version</td></tr>
     <tr><td>Evidence-based testing</td><td>Screenshot per step in a PDF, JUnit and JSON for CI and Jira</td></tr>
   </table></div>
 
   <h3>Run it</h3>
   <p>Needs Docker. After cloning:</p>
-  <pre>BANCO_USUARIO=john BANCO_CLAVE=demo docker compose up --build --abort-on-container-exit --exit-code-from pruebas</pre>
-  <p><code>john</code>/<code>demo</code> is the public demo user that ParaBank ships. Copy the reports with <code>docker compose cp pruebas:/home/qa/app/results ./results</code> and clean up with <code>docker compose down -v</code>. Run a subset with <code>TAGS=@smoke</code> or <code>TAGS=@api,@smoke</code>.</p>
+  <pre tabindex="0">docker compose up --build --abort-on-container-exit --exit-code-from pruebas</pre>
+  <p>It logs in as <code>john</code>/<code>demo</code>, the public demo user that ParaBank ships (set <code>BANCO_USUARIO</code> and <code>BANCO_CLAVE</code> to use another one). Copy the reports with <code>docker compose cp pruebas:/home/qa/app/results/. ./results</code> and clean up with <code>docker compose down -v</code>. Run a subset by prefixing <code>TAGS=@smoke</code> or <code>TAGS=@api,@smoke</code>; a tag expression that matches no scenario fails the run.</p>
   <p><a class="btn alt" href="https://github.com/reyalejandro/regresion-banca-cucumber">Source code and full README (Spanish, with English summary)</a></p>
 </section>
 </main>
@@ -154,22 +159,37 @@
 <footer class="muted">Alejandro Rey &middot; December 2026</footer>
 
 <script>
+// The run data is shown with textContent only: nothing from the JSON is parsed as HTML.
+var run = document.getElementById('run');
+function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
 fetch('report/summary.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
-  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); };
   var ok = d.scenarios.filter(function (s) { return s.status === 'passed'; }).length;
   var secs = d.scenarios.reduce(function (a, s) { return a + s.seconds; }, 0);
-  var rows = d.scenarios.map(function (s) {
-    return '<tr><td>' + esc(s.feature) + '</td><td>' + esc(s.scenario) + '</td><td>' + esc(s.tags.join(' ')) + '</td><td class="' + (s.status === 'passed' ? 'ok' : 'bad') + '">' + esc(s.status) + '</td><td>' + s.seconds.toFixed(2) + ' s</td></tr>';
-  }).join('');
-  document.getElementById('run').innerHTML =
-    '<div class="kpis"><div class="kpi"><b class="ok">' + ok + '/' + d.scenarios.length + '</b>scenarios passed</div>' +
-    '<div class="kpi"><b>' + secs.toFixed(1) + ' s</b>test time</div>' +
-    '<div class="kpi"><b>#' + esc(d.run_number) + '</b><a href="' + esc(d.run_url) + '">CI run</a></div>' +
-    '<div class="kpi"><b>' + esc(d.commit) + '</b>commit</div></div>' +
-    '<p class="muted">Generated ' + esc(new Date(d.generated).toUTCString()) + ' &middot; tags <code>' + esc(d.tags) + '</code></p>' +
-    '<div class="scroll"><table><tr><th>Feature</th><th>Scenario</th><th>Tags</th><th>Result</th><th>Time</th></tr>' + rows + '</table></div>';
+  var kpis = el('div', null, 'kpis');
+  function kpi(value, label, cls) { var k = el('div', null, 'kpi'); k.append(el('b', value, cls), label); kpis.append(k); }
+  var link = el('a', 'CI run');
+  if (/^https:\/\/github\.com\//.test(d.run_url)) link.href = d.run_url;
+  kpi(ok + '/' + d.scenarios.length, 'scenarios passed', ok === d.scenarios.length ? 'ok' : 'bad');
+  kpi(secs.toFixed(1) + ' s', 'test time');
+  kpi('#' + d.run_number, link);
+  kpi(d.commit, 'commit');
+  var meta = el('p', 'Generated ' + new Date(d.generated).toUTCString() + ' · tags ', 'muted');
+  meta.append(el('code', d.tags));
+  var table = el('table');
+  table.append(el('caption', 'Result of each scenario in the latest full green run', 'sr'));
+  var head = table.insertRow();
+  ['Feature', 'Scenario', 'Tags', 'Result', 'Time'].forEach(function (h) { head.append(el('th', h)); });
+  d.scenarios.forEach(function (s) {
+    var tr = table.insertRow();
+    tr.append(el('td', s.feature), el('td', s.scenario), el('td', s.tags.join(' ')),
+      el('td', s.status, s.status === 'passed' ? 'ok' : 'bad'), el('td', s.seconds.toFixed(2) + ' s'));
+  });
+  var wrap = el('div', null, 'scroll');
+  wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', 'Scenario results');
+  wrap.append(table);
+  run.replaceChildren(kpis, meta, wrap);
 }).catch(function () {
-  document.getElementById('run').innerHTML = '<p class="muted">The report is published by the CI after a green run on main. Open the CI history from the badge above.</p>';
+  run.replaceChildren(el('p', 'The report is published by the CI after a green run on main. Open the CI history from the badge above.', 'muted'));
 });
 </script>
 </body>

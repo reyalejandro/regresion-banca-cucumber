@@ -6,7 +6,7 @@
 
 Suite de regresión de un home banking (login, apertura de cuentas, transferencias y API REST) que corre entera en contenedores: el banco de demostración, un Selenium Grid y el ejecutor de pruebas se levantan con un comando, en tu máquina, en GitHub Actions o en Jenkins, y cada corrida deja un PDF con una captura por paso.
 
-> **English summary.** Banking regression suite (Cucumber + Selenium 4 + REST Assured, Java 17) running fully in containers: ParaBank (pinned by digest), a Selenium Grid and a non-root test-runner image, orchestrated with Docker Compose. GitHub Actions runs it on every push, pull request, weekly and on demand, publishing a PDF/HTML report with a screenshot per step; when the full regression (`@regression`) passes on `main`, a separate Pages workflow deploys the latest Extent report to GitHub Pages (https://reyalejandro.github.io/regresion-banca-cucumber/); a Jenkinsfile does the same with credentials from the Jenkins store and an optional Jira Xray Cloud import.
+> **English summary.** Banking regression suite (Cucumber + Selenium 4 + REST Assured, Java 17) running fully in containers: ParaBank (pinned by digest), a Selenium Grid and a non-root test-runner image, orchestrated with Docker Compose. GitHub Actions runs it on every push to `main`, every pull request, weekly and on demand, publishing a PDF/HTML report with a screenshot per step; when the full regression (`@regression`) passes on `main`, a separate Pages workflow deploys the latest Extent report to GitHub Pages (https://reyalejandro.github.io/regresion-banca-cucumber/); a Jenkinsfile does the same with credentials from the Jenkins store and an optional Jira Xray Cloud import.
 
 **Origen.** Empezó en 2022 como un framework de regresión de Tsoft para un banco de Chile, contra su sitio real; los 9 commits de 2022 vienen de una cuenta de GitHub que ya no existe. En diciembre de 2026 lo hice genérico (sin datos del cliente, también en el historial) y lo pasé a [ParaBank](https://github.com/parasoft/parabank), el banco de demostración de Parasoft, para que cualquiera pueda correrlo.
 
@@ -37,31 +37,49 @@ flowchart LR
 
 1. **`docker compose up`** levanta tres servicios en una red interna: ParaBank (fijado por digest, porque no publica versiones con número), Selenium Grid con Chrome y el ejecutor.
 2. **El ejecutor** ([`Dockerfile`](Dockerfile)) es Maven con JDK 17 y un usuario sin privilegios. Las dependencias se bajan en una capa propia, que queda en caché mientras no cambie el `pom.xml`.
-3. **[`scripts/ejecutar.sh`](scripts/ejecutar.sh)** espera a que el banco responda y a que el Grid diga `"ready": true` (un 200 no alcanza: el Grid responde antes de tener navegador), inicializa la base del banco para probar con datos conocidos y convierte los tags de Jenkins (`@smoke,@api`) en la expresión de Cucumber (`@smoke or @api`).
+3. **[`scripts/ejecutar.sh`](scripts/ejecutar.sh)** espera a que el banco responda y a que el Grid diga `"ready": true` (un 200 no alcanza: el Grid responde antes de tener navegador), inicializa la base del banco para probar con datos conocidos y convierte los tags de Jenkins (`@smoke,@api`) en la expresión de Cucumber (`@smoke or @api`). Si la expresión no coincide con ningún escenario (por ejemplo `@smok`), falla en lugar de terminar en verde con 0 pruebas.
 4. **Cucumber** corre los escenarios en Gherkin ([`features/`](src/test/resources/features)):
-   - interfaz con Page Object y esperas explícitas ([`pages/`](src/test/java/pages)): login válido e inválido, apertura de una caja de ahorro y transferencia entre cuentas;
-   - API con REST Assured ([`ApiSteps.java`](src/test/java/definitions/ApiSteps.java)): login y consulta de cuentas, sin abrir navegador (`@api`).
+   - interfaz con Page Object y esperas explícitas ([`pages/`](src/test/java/pages)): login válido e inválido, apertura de una caja de ahorro y transferencia entre cuentas (que además verifica por la API que el saldo de origen baje y el de destino suba en el importe transferido);
+   - API con REST Assured ([`ApiSteps.java`](src/test/java/definitions/ApiSteps.java)): login y consulta de cuentas, y que una clave incorrecta dé un error 4xx con su mensaje, sin abrir navegador (`@api`).
 5. **Evidencia:** un hook adjunta una captura después de cada paso de interfaz y Extent Reports arma el PDF y el HTML. Cucumber escribe además `cucumber.json` (para Xray) y `cucumber.xml` (JUnit, para Jenkins).
-6. **CI** ([`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml)): en cada push, en cada PR, todos los lunes y a mano (con tags a elección). Acciones fijadas por SHA, permisos de sólo lectura, resumen de resultados en la corrida y reporte como artefacto por 14 días. Si la regresión completa (`@regression`) pasa en `main`, guarda además el reporte de Extent con un `summary.json` de cada escenario como artefacto `pagina-report` (90 días). Las corridas parciales y las de PR no lo guardan.
-7. **Página** ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)): corre cuando `Pruebas` termina bien en `main`, cuando cambia `site/**` (aunque la suite esté en rojo) y a mano. Busca con `gh` la última corrida que tenga `pagina-report`, lo pone en `/report/` junto a [`site/index.html`](site/index.html) y lo publica con un job que es el único con `pages: write` e `id-token: write`.
-8. **Jenkins** ([`Jenkinsfile`](Jenkinsfile)), un pipeline aparte del de GitHub Actions: parámetro `TAGS`, credenciales con `withCredentials` desde el almacén de Jenkins, reporte JUnit y artefactos archivados, entorno siempre bajado al final y carga opcional a Xray Cloud ([`scripts/subir-a-xray.sh`](scripts/subir-a-xray.sh)).
+6. **CI** ([`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml)): en cada push a `main`, en cada PR, todos los lunes y a mano (con tags a elección); un cambio sólo en `site/` o en un `.md` no corre la suite. Acciones fijadas por SHA, permisos de sólo lectura, resumen de resultados en la corrida y reporte como artefacto por 14 días. Después comprueba que `TAGS=@no-existe` falle. Si la regresión completa (`@regression`) pasa en `main`, guarda además el reporte de Extent con un `summary.json` de cada escenario como artefacto `pagina-report` (90 días), con sus JS y CSS de CDN fijados por SHA y SRI. Las corridas parciales y las de PR no lo guardan.
+7. **Página** ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)): corre cuando `Pruebas` termina bien en `main`, cuando cambia `site/**` (aunque la suite esté en rojo) y a mano. Busca con `gh` la última corrida de push, lunes o manual (nunca de una PR, aunque venga de un fork con rama `main`) que tenga `pagina-report`, lo pone en `/report/` junto a [`site/index.html`](site/index.html) y lo publica con un job que es el único con `pages: write` e `id-token: write`. La página lleva también `report.tar.gz`: si el artefacto ya venció, se reusa el reporte publicado.
+8. **Jenkins** ([`Jenkinsfile`](Jenkinsfile)), un pipeline aparte del de GitHub Actions: parámetro `TAGS`, credenciales con `withCredentials` desde el almacén de Jenkins, reporte JUnit y artefactos archivados, entorno siempre bajado al final y carga opcional a Xray Cloud ([`scripts/subir-a-xray.sh`](scripts/subir-a-xray.sh), necesita `jq` en el agente; copia el reporte del contenedor antes de subirlo y pasa los secretos a `curl` por stdin, no como argumentos).
 
 ## Inicio rápido
 
-Sólo hace falta Docker (con Compose v2). Después de clonar, un comando levanta todo y corre la suite (`john`/`demo` es el usuario público que trae ParaBank):
+Sólo hace falta Docker (con Compose v2). Después de clonar, un comando levanta todo y corre la suite:
 
 ```bash
-BANCO_USUARIO=john BANCO_CLAVE=demo docker compose up --build --abort-on-container-exit --exit-code-from pruebas
+docker compose up --build --abort-on-container-exit --exit-code-from pruebas
 ```
 
-Para ver el reporte y limpiar:
+Entra con `john`/`demo`, el usuario público que trae ParaBank; para otro, definir `BANCO_USUARIO` y `BANCO_CLAVE`. Para ver el reporte y limpiar:
 
 ```bash
-docker compose cp pruebas:/home/qa/app/results ./results   # results/ExtentPdf.pdf y results/test-output/Index.html
+docker compose cp pruebas:/home/qa/app/results/. ./results   # results/ExtentPdf.pdf y results/test-output/Index.html
 docker compose down -v
 ```
 
 Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke` delante del comando. Sin Docker, el último reporte real está en la [página del proyecto](https://reyalejandro.github.io/regresion-banca-cucumber/).
+
+## Qué hace cada archivo
+
+| Archivo | Qué hace |
+|---|---|
+| [`docker-compose.yml`](docker-compose.yml) | Define los tres contenedores (banco, Grid y ejecutor), la red interna y las variables |
+| [`Dockerfile`](Dockerfile) | Imagen del ejecutor: Maven + JDK 17, usuario sin privilegios, dependencias en caché |
+| [`scripts/ejecutar.sh`](scripts/ejecutar.sh) | Espera al banco y al Grid, reinicia los datos, traduce los tags y corre `mvn test` |
+| [`pom.xml`](pom.xml) | Dependencias con versión fija (Cucumber, Selenium, REST Assured, Extent) y plugins de Maven |
+| [`src/test/resources/features/`](src/test/resources/features) | Los escenarios en Gherkin, con sus tags |
+| [`src/test/java/definitions/`](src/test/java/definitions) | Los pasos (`BancoSteps`, `ApiSteps`, `BackgroundBanco`) y los hooks que abren el navegador y sacan capturas |
+| [`src/test/java/pages/`](src/test/java/pages) | Page Objects: localizadores y acciones de cada pantalla |
+| [`src/test/java/baseConfig/`](src/test/java/baseConfig), [`constans/`](src/test/java/constans) | Creación del navegador (Grid o local) y configuración por variables de entorno |
+| [`src/test/java/runners/RunCucumberTest.java`](src/test/java/runners/RunCucumberTest.java) | Une Cucumber con JUnit y define las salidas (JSON, JUnit, Extent) |
+| [`src/test/resources/extent*`](src/test/resources) | Dónde y cómo Extent escribe el HTML, el PDF y las capturas |
+| [`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml), [`pages.yml`](.github/workflows/pages.yml) | CI: corre la suite y publica la página |
+| [`Jenkinsfile`](Jenkinsfile), [`scripts/subir-a-xray.sh`](scripts/subir-a-xray.sh), [`info.json`](info.json) | El mismo flujo en Jenkins y la carga opcional a Jira Xray (`info.json` son los datos de la Test Execution) |
+| [`site/index.html`](site/index.html) | La página de GitHub Pages, que muestra el último reporte real |
 
 ## Herramientas y metodologías
 
@@ -98,7 +116,7 @@ Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke` delante del comando. Si
 | Infraestructura como código | El entorno de prueba vive en `docker-compose.yml`, `Dockerfile`, el workflow y el `Jenkinsfile` |
 | Entornos efímeros | Cada corrida crea y destruye todo (`down -v`) y reinicia los datos del banco |
 | DevSecOps y mínimo privilegio | Ejecutor no root, acciones fijadas por SHA, token de sólo lectura, permisos de Pages sólo en el job de deploy, credenciales sólo desde almacenes de secretos |
-| Reproducibilidad | ParaBank fijado por digest, imagen del Grid por tag y dependencias por versión |
+| Reproducibilidad | ParaBank, el Grid y la imagen base del ejecutor fijados por digest; dependencias por versión |
 | Evidencia por paso | Captura en cada paso de interfaz, PDF para auditoría, JUnit y JSON para CI y Jira |
 
 ## Qué demuestra
