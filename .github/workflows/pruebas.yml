@@ -11,7 +11,7 @@ on:
   pull_request:
     paths-ignore: ['site/**', '**.md', '.github/workflows/pages.yml']
   schedule:
-    - cron: '17 9 * * 1' # lunes: detecta si cambió algo afuera (imágenes, sitio) aunque no haya commits
+    - cron: '17 9 * * 1' # lunes: comprueba que el pipeline fijado (imágenes por digest, dependencias, CDN del reporte) siga reproduciendo en verde sin commits
   workflow_dispatch:
     inputs:
       tags:
@@ -31,13 +31,13 @@ jobs:
     timeout-minutes: 20
     env:
       TAGS: ${{ inputs.tags || '@regression' }}
-      # Secretos del repo si existen; vacíos (forks), docker-compose.yml usa el usuario público del demo de ParaBank.
-      BANCO_USUARIO: ${{ secrets.BANCO_USUARIO }}
-      BANCO_CLAVE: ${{ secrets.BANCO_CLAVE }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Probar la carga a Xray con un curl falso
+        run: bash ci/prueba-subir-a-xray.sh
 
       - name: Correr la suite en contenedores
         run: docker compose up --build --abort-on-container-exit --exit-code-from pruebas
@@ -56,6 +56,9 @@ jobs:
           print(f"### Regresión\n\n| Escenarios | Fallas | Errores | Omitidos |\n|---|---|---|---|\n| {s.get('tests')} | {s.get('failures')} | {s.get('errors')} | {s.get('skipped')} |")
           EOF
           fi
+
+      - name: Comprobar que quedó el PDF de evidencia
+        run: test -s results/ExtentPdf.pdf || { echo "::error::Falta results/ExtentPdf.pdf"; exit 1; }
 
       - name: Armar el reporte para la página
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.TAGS == '@regression'
@@ -76,6 +79,9 @@ jobs:
               (cdn + '7cc78ce/spark/js/jsontree.js', cdn + '7cc78ce6dd16917aa00030c68ca51a8b3ef3b7ed/spark/js/jsontree.js', 'sha384-F0ZpejM8+mOfwlJpdB0mc1EMLEEssrBsKHk4RMKSRCahzUhuOHBNK66iPqwx5stn'),
               ('https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css', 'https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css', 'sha384-wvfXpqpZZVQGK6TAh5PVlGOfQNHSoD2xbE+QkPxCAFlNEevoEH3Sl0sibVcOQVnN')]
           html = open('_site/report/index.html', encoding='utf-8').read()
+          # Extent escribe <html> sin idioma: la interfaz del reporte está en inglés.
+          html, n = re.subn(r'<html(?=[\s>])', '<html lang="en"', html, count=1)
+          assert n == 1 and '<html lang="en"' in html, 'No se encontró <html> en el reporte (¿cambió Extent?)'
           for viejo, nuevo, sri in fijos:
               html = html.replace(f'"{viejo}"', f'"{nuevo}" integrity="{sri}" crossorigin="anonymous"')
           sueltos = [t for t in re.findall(r'<(?:script|link)[^>]*>', html) if re.search(r'(?:src|href)="https?://[^"]+\.(?:js|css)"', t) and 'integrity=' not in t]
@@ -132,3 +138,15 @@ jobs:
       - name: Apagar el entorno
         if: always()
         run: docker compose down -v
+
+  # GitHub pausa los cron de un repo sin actividad en 60 días; reactivar el workflow desde sus propias corridas lo evita.
+  keepalive:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/pruebas.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

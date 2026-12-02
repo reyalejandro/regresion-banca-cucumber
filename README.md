@@ -44,9 +44,9 @@ Para reconstruirlo desde cero, archivo por archivo, con los comandos y la salida
    - interfaz con Page Object y esperas explícitas ([`pages/`](src/test/java/pages)): login válido e inválido, apertura de una caja de ahorro y transferencia entre cuentas (que además verifica por la API que el saldo de origen baje y el de destino suba en el importe transferido);
    - API con REST Assured ([`ApiSteps.java`](src/test/java/definitions/ApiSteps.java)): login y consulta de cuentas, y que una clave incorrecta dé un error 4xx con su mensaje, sin abrir navegador (`@api`).
 5. **Evidencia:** un hook adjunta una captura después de cada paso de interfaz y Extent Reports arma el PDF y el HTML. Cucumber escribe además `cucumber.json` (para Xray) y `cucumber.xml` (JUnit, para Jenkins).
-6. **CI** ([`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml)): en cada push a `main`, en cada PR, todos los lunes y a mano (con tags a elección); un cambio sólo en `site/` o en un `.md` no corre la suite. Acciones fijadas por SHA, permisos de sólo lectura, resumen de resultados en la corrida y reporte como artefacto por 14 días. Después comprueba que `TAGS=@no-existe` falle. Si la regresión completa (`@regression`) pasa en `main`, guarda además el reporte de Extent con un `summary.json` de cada escenario como artefacto `pagina-report` (90 días), con sus JS y CSS de CDN fijados por SHA y SRI. Las corridas parciales y las de PR no lo guardan.
+6. **CI** ([`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml)): en cada push a `main`, en cada PR, todos los lunes y a mano (con tags a elección); un cambio sólo en `site/` o en un `.md` no corre la suite. La corrida de los lunes prueba que el pipeline, con todo fijado por digest y versión, sigue reproduciendo en verde aunque no haya commits; un job `keepalive` reactiva el workflow en cada corrida para que GitHub no pause el cron a los 60 días sin actividad. Acciones fijadas por SHA, permisos de sólo lectura, resumen de resultados en la corrida y reporte como artefacto por 14 días. Antes de la suite prueba `subir-a-xray.sh` con un `curl` falso ([`ci/prueba-subir-a-xray.sh`](ci/prueba-subir-a-xray.sh)); después comprueba que exista `results/ExtentPdf.pdf` y que `TAGS=@no-existe` falle. Si la regresión completa (`@regression`) pasa en `main`, guarda además el reporte de Extent con un `summary.json` de cada escenario como artefacto `pagina-report` (90 días), con sus JS y CSS de CDN fijados por SHA y SRI. Las corridas parciales y las de PR no lo guardan.
 7. **Página** ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)): corre cuando `Pruebas` termina bien en `main`, cuando cambia `site/**` (aunque la suite esté en rojo) y a mano. Busca con `gh` la última corrida de push, lunes o manual (nunca de una PR, aunque venga de un fork con rama `main`) que tenga `pagina-report`, lo pone en `/report/` junto a [`site/index.html`](site/index.html) y lo publica con un job que es el único con `pages: write` e `id-token: write`. La página lleva también `report.tar.gz`: si el artefacto ya venció, se reusa el reporte publicado.
-8. **Jenkins** ([`Jenkinsfile`](Jenkinsfile)), un pipeline aparte del de GitHub Actions: parámetro `TAGS`, credenciales con `withCredentials` desde el almacén de Jenkins, reporte JUnit y artefactos archivados, entorno siempre bajado al final y carga opcional a Xray Cloud ([`scripts/subir-a-xray.sh`](scripts/subir-a-xray.sh), necesita `jq` en el agente; copia el reporte del contenedor antes de subirlo y pasa los secretos a `curl` por stdin, no como argumentos).
+8. **Jenkins** ([`Jenkinsfile`](Jenkinsfile)), un pipeline aparte del de GitHub Actions: parámetro `TAGS`, credenciales con `withCredentials` desde el almacén de Jenkins, reporte JUnit y artefactos archivados, entorno siempre bajado al final y carga opcional a Xray Cloud, también cuando hay pruebas en rojo (`catchError` marca el build como fallido sin saltear la carga) ([`scripts/subir-a-xray.sh`](scripts/subir-a-xray.sh), necesita `jq` en el agente; copia el reporte del contenedor antes de subirlo y pasa los secretos a `curl` por stdin, no como argumentos; si Xray no devuelve la clave de la ejecución, corta antes de llamar a Jira).
 
 ## Inicio rápido
 
@@ -81,6 +81,7 @@ Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke` delante del comando. Si
 | [`src/test/resources/extent*`](src/test/resources) | Dónde y cómo Extent escribe el HTML, el PDF y las capturas |
 | [`.github/workflows/pruebas.yml`](.github/workflows/pruebas.yml), [`pages.yml`](.github/workflows/pages.yml) | CI: corre la suite y publica la página |
 | [`Jenkinsfile`](Jenkinsfile), [`scripts/subir-a-xray.sh`](scripts/subir-a-xray.sh), [`info.json`](info.json) | El mismo flujo en Jenkins y la carga opcional a Jira Xray (`info.json` son los datos de la Test Execution) |
+| [`ci/prueba-subir-a-xray.sh`](ci/prueba-subir-a-xray.sh) | Prueba la carga a Xray con un `curl` falso, sin cuenta de Jira |
 | [`site/index.html`](site/index.html) | La página de GitHub Pages, que muestra el último reporte real |
 
 ## Herramientas y metodologías
@@ -114,7 +115,7 @@ Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke` delante del comando. Si
 | BDD (desarrollo guiado por comportamiento) | Features en Gherkin con las claves de Jira como tags (`@TEST_BANCO-2`) para que Xray vincule cada escenario |
 | Page Object Model | `LoginPage` y `CuentasPage` guardan localizadores y acciones; los pasos sólo expresan la intención |
 | Pirámide de pruebas | Pruebas de API con REST Assured junto a pocos flujos de punta a punta por interfaz |
-| Integración y pruebas continuas | La suite corre en cada push y PR, y todos los lunes para detectar cambios externos |
+| Integración y pruebas continuas | La suite corre en cada push y PR, y todos los lunes para probar que el pipeline fijado sigue siendo reproducible |
 | Infraestructura como código | El entorno de prueba vive en `docker-compose.yml`, `Dockerfile`, el workflow y el `Jenkinsfile` |
 | Entornos efímeros | Cada corrida crea y destruye todo (`down -v`) y reinicia los datos del banco |
 | DevSecOps y mínimo privilegio | Ejecutor no root, acciones fijadas por SHA, token de sólo lectura, permisos de Pages sólo en el job de deploy, credenciales sólo desde almacenes de secretos |
@@ -150,4 +151,4 @@ Sólo un subconjunto: `TAGS=@smoke` o `TAGS=@api,@smoke` delante del comando. Si
 
 - Correr los escenarios en paralelo con varios nodos del Grid.
 - Guardar un historial de corridas en la página (hoy muestra sólo la última en verde).
-- Actualizar Cucumber y el adaptador de Extent juntos y sacar la excepción de Lombok.
+- Actualizar Cucumber y el adaptador de Extent juntos y sacar la excepción de Lombok. El reporte de Extent de esta versión no es responsive: a 390 px sólo se lee el dashboard y la tabla de tags desborda; en el teléfono, el resumen legible es la tabla de la página.

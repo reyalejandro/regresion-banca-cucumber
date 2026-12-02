@@ -138,22 +138,25 @@ En `results/ExtentPdf.pdf` tiene que haber una captura por cada paso de interfaz
 
 ### 12. El CI: `.github/workflows/pruebas.yml`
 
-Corre en cada push a `main`, en cada PR, los lunes (para detectar cambios en las imágenes aunque no haya commits) y a mano, con los tags como parámetro. Un cambio sólo en `site/` o en un `.md` no corre la suite. Pasos:
+Corre en cada push a `main`, en cada PR, los lunes (para probar que el pipeline fijado por digest y versión sigue reproduciendo en verde aunque no haya commits) y a mano, con los tags como parámetro. Un cambio sólo en `site/` o en un `.md` no corre la suite. Pasos:
 
 1. `actions/checkout` fijada por SHA, sin guardar credenciales; el token del workflow es de sólo lectura.
-2. El mismo `docker compose up` del paso 11. `BANCO_USUARIO` y `BANCO_CLAVE` salen de los secretos del repo si existen; si no, compose usa `john`/`demo`.
-3. Copia los reportes y los logs, y escribe en el resumen de la corrida una tabla con escenarios, fallas, errores y omitidos, leída de `cucumber.xml` con Python.
-4. Sólo si corrió `@regression` completo en `main` (nunca en una PR): arma el reporte para la página y lo guarda como artefacto `pagina-report` por 90 días (detalle en el paso 13).
-5. Guarda `results/` como artefacto por 14 días.
-6. Comprueba que `TAGS=@no-existe` falle.
-7. Baja el entorno con `docker compose down -v`, aunque algo haya fallado.
+2. `ci/prueba-subir-a-xray.sh`: corre `subir-a-xray.sh` con un `curl` falso que responde como Xray y comprueba que el PDF vaya al issue devuelto, que ningún secreto vaya como argumento y que, si Xray no devuelve clave, corte sin llamar a Jira.
+3. El mismo `docker compose up` del paso 11, con `john`/`demo` (el CI no define `BANCO_USUARIO` ni `BANCO_CLAVE`).
+4. Copia los reportes y los logs, escribe en el resumen de la corrida una tabla con escenarios, fallas, errores y omitidos, leída de `cucumber.xml` con Python, y comprueba que exista `results/ExtentPdf.pdf`.
+5. Sólo si corrió `@regression` completo en `main` (nunca en una PR): arma el reporte para la página y lo guarda como artefacto `pagina-report` por 90 días (detalle en el paso 13).
+6. Guarda `results/` como artefacto por 14 días.
+7. Comprueba que `TAGS=@no-existe` falle.
+8. Baja el entorno con `docker compose down -v`, aunque algo haya fallado.
+
+Un segundo job, `keepalive`, reactiva el workflow por la API en cada corrida que no sea de una PR: GitHub pausa los cron de un repo sin actividad en 60 días.
 
 Para verlo: hacer push a `main` y mirar la pestaña Actions, o `gh run watch <id> --exit-status`.
 
 ### 13. La página: `site/index.html` y `.github/workflows/pages.yml`
 
 - `site/index.html`: página estática en inglés que lee `report/summary.json` y muestra cada escenario con su estado y duración, con un enlace al reporte de Extent en `/report/`.
-- En `pruebas.yml`, el paso «Armar el reporte para la página» copia el HTML de Extent, lo renombra a `index.html`, corrige las rutas de las capturas, fija los JS y CSS que Extent carga de CDNs por SHA con SRI, quita fechas y horas de la corrida, y escribe `summary.json` a partir de `cucumber.json`. Si Extent cambia y queda un recurso sin SRI o una fecha, el paso falla.
+- En `pruebas.yml`, el paso «Armar el reporte para la página» copia el HTML de Extent, lo renombra a `index.html`, le agrega `lang="en"` (Extent no lo pone), corrige las rutas de las capturas, fija los JS y CSS que Extent carga de CDNs por SHA con SRI, quita fechas y horas de la corrida, y escribe `summary.json` a partir de `cucumber.json`. Si Extent cambia y queda un recurso sin SRI o una fecha, el paso falla.
 - `pages.yml` corre cuando `Pruebas` termina bien en `main`, cuando cambia `site/**` y a mano. Busca con `gh` la última corrida de push, lunes o manual que tenga `pagina-report` (nunca de una PR), arma `_site/` con la página y el reporte, guarda una copia en `report.tar.gz` (si el artefacto venció, la próxima vez reusa el reporte publicado) y publica con un job aparte, el único con `pages: write` e `id-token: write`.
 
 En GitHub hay que elegir, una sola vez, Settings > Pages > Source: «GitHub Actions». Comprobación: `curl -sI https://<usuario>.github.io/<repo>/` responde 200.
@@ -161,7 +164,8 @@ En GitHub hay que elegir, una sola vez, Settings > Pages > Source: «GitHub Acti
 ### 14. Jenkins y Xray (opcional): `Jenkinsfile`, `scripts/subir-a-xray.sh`, `info.json`
 
 - `Jenkinsfile`: parámetros `TAGS` y `SUBIR_A_XRAY`, el mismo `docker compose up` con el usuario tomado de la credencial `banco-usuario-prueba` (`withCredentials`), un nombre de proyecto de compose por build, y al final, siempre, copia los reportes, publica el JUnit, archiva `results/` y baja el entorno.
-- Si `SUBIR_A_XRAY` está marcado, copia el reporte del contenedor y corre `subir-a-xray.sh` con las credenciales `xray-api`, `jira-basic` y `jira-sitio`. El script pide un token a Xray, importa `cucumber.json` como Test Execution con los datos de `info.json` (proyecto y Test Plan) y adjunta el PDF al issue. Los secretos van a `curl` por stdin, no como argumentos.
+- Las pruebas van dentro de `catchError`: si alguna falla, el build queda en rojo pero la carga a Xray igual corre.
+- Si `SUBIR_A_XRAY` está marcado, copia el reporte del contenedor y corre `subir-a-xray.sh` con las credenciales `xray-api`, `jira-basic` y `jira-sitio`. El script pide un token a Xray, importa `cucumber.json` como Test Execution con los datos de `info.json` (proyecto y Test Plan) y adjunta el PDF al issue. Los secretos van a `curl` por stdin, no como argumentos, y si Xray no devuelve la clave (`jq -e`), corta antes de llamar a Jira.
 
 Las credenciales se cargan en el almacén de Jenkins con esos IDs; nunca en el repo.
 

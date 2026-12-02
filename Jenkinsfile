@@ -21,9 +21,12 @@ pipeline {
   stages {
     stage('Pruebas') {
       steps {
-        withCredentials([usernamePassword(credentialsId: 'banco-usuario-prueba',
-                                          usernameVariable: 'BANCO_USUARIO', passwordVariable: 'BANCO_CLAVE')]) {
-          sh 'TAGS="$TAGS" docker compose up --build --abort-on-container-exit --exit-code-from pruebas'
+        // Una prueba en rojo marca el build como fallido pero no saltea Xray: la ejecución con fallas también se carga.
+        catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+          withCredentials([usernamePassword(credentialsId: 'banco-usuario-prueba',
+                                            usernameVariable: 'BANCO_USUARIO', passwordVariable: 'BANCO_CLAVE')]) {
+            sh 'TAGS="$TAGS" docker compose up --build --abort-on-container-exit --exit-code-from pruebas'
+          }
         }
       }
     }

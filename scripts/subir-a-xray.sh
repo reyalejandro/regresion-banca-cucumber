@@ -13,7 +13,7 @@ token=$(jq -n '{client_id: env.XRAY_CLIENT_ID, client_secret: env.XRAY_CLIENT_SE
 
 clave=$(printf 'Authorization: Bearer %s\n' "$token" |
   curl -sSf https://xray.cloud.getxray.app/api/v2/import/execution/cucumber/multipart \
-    -H @- -F info=@info.json -F results=@results/cucumber.json | jq -r .key)
+    -H @- -F info=@info.json -F results=@results/cucumber.json | jq -er .key) # -e: sin clave (null) corta acá, no sigue a /issue/null
 echo "Ejecución creada en Xray: ${clave}"
 
 printf 'Authorization: Basic %s\n' "$JIRA_BASIC" |

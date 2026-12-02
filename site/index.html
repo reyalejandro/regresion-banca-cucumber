@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Banking Regression Suite</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230b5cad%27/%3E%3Cpath d=%27M9 17l5 5 9-12%27 stroke=%27%23fff%27 stroke-width=%274%27 fill=%27none%27/%3E%3C/svg%3E">
 <meta name="description" content="Cucumber + Selenium Grid + REST Assured regression suite for a demo home banking, run in containers by GitHub Actions. Latest real report included.">
 <style>
   :root { --bg:#f7f8fa; --fg:#1b1f24; --muted:#5b6470; --card:#fff; --line:#d9dee5; --ok:#1a7f37; --bad:#cf222e; --acc:#0b5cad; --on-acc:#fff; }
@@ -23,7 +24,6 @@
   .btn { display:inline-block; margin:6px 8px 6px 0; padding:10px 14px; border-radius:6px; background:var(--acc); color:var(--on-acc); text-decoration:none; font-weight:600; }
   .btn.alt { background:transparent; color:var(--acc); border:1px solid var(--acc); }
   .scroll { overflow-x:auto; }
-  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
   table { border-collapse:collapse; width:100%; font-size:.93rem; }
   th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
   code, pre { font-family:ui-monospace,Consolas,monospace; font-size:.9em; }
@@ -110,9 +110,8 @@
   <h3>Architecture</h3>
   <p>Three containers on one Compose network: <code>parabank</code> (the system under test, image pinned by digest), <code>selenium</code> (standalone Chrome Grid) and <code>pruebas</code> (Maven + JDK 17 runner, non-root user). The same <code>docker compose</code> command runs locally, in GitHub Actions and in Jenkins. Credentials always come from environment variables or the CI secret store.</p>
 
-  <h3>Tools</h3>
-  <div class="scroll" tabindex="0" role="region" aria-label="Tools table"><table>
-    <caption class="sr">Tools used in the project</caption>
+  <h3 id="tools">Tools</h3>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="tools"><table aria-labelledby="tools">
     <tr><th>Tool</th><th>What it is</th><th>What it does here</th><th>Why it is useful</th></tr>
     <tr><td>Java 17 + Maven</td><td>Language and build tool</td><td>Compiles and runs the suite (<code>mvn test</code>), resolves dependencies</td><td>Reproducible builds with pinned versions</td></tr>
     <tr><td>Cucumber 7 + Gherkin</td><td>BDD framework and its plain-language syntax</td><td>Scenarios written as Given/When/Then, filtered by tags (<code>@smoke</code>, <code>@api</code>, <code>@regression</code>)</td><td>Business and QA read the same spec that runs</td></tr>
@@ -132,14 +131,13 @@
     <tr><td>Jira Xray Cloud + jq</td><td>Test management for Jira and a JSON CLI</td><td>Optional import of the Cucumber JSON as a Test Execution, PDF attached</td><td>Traceability from requirement to run</td></tr>
   </table></div>
 
-  <h3>Methodologies and practices</h3>
-  <div class="scroll" tabindex="0" role="region" aria-label="Methodologies table"><table>
-    <caption class="sr">Methodologies and practices applied</caption>
+  <h3 id="practices">Methodologies and practices</h3>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="practices"><table aria-labelledby="practices">
     <tr><th>Practice</th><th>How it is applied</th></tr>
     <tr><td>BDD (Behaviour-Driven Development)</td><td>Features in Gherkin with Jira keys as tags (<code>@TEST_BANCO-2</code>) so Xray links each scenario to its test</td></tr>
     <tr><td>Page Object Model</td><td><code>LoginPage</code> and <code>CuentasPage</code> hold locators and actions; steps only express intent</td></tr>
     <tr><td>Test pyramid</td><td>API checks with REST Assured next to a few end-to-end UI flows</td></tr>
-    <tr><td>Continuous Integration / continuous testing</td><td>Suite on every push and PR, plus a weekly run that catches outside changes</td></tr>
+    <tr><td>Continuous Integration / continuous testing</td><td>Suite on every push and PR, plus a weekly run that proves the pinned pipeline still reproduces</td></tr>
     <tr><td>Infrastructure as code</td><td>The test environment lives in <code>docker-compose.yml</code>, <code>Dockerfile</code> and the pipelines</td></tr>
     <tr><td>Ephemeral environments</td><td>Each run creates and destroys the whole stack (<code>down -v</code>) and resets the bank data</td></tr>
     <tr><td>DevSecOps / least privilege</td><td>Non-root runner, actions pinned by SHA, read-only token, Pages permissions only in the deploy job, credentials only from secret stores</td></tr>
@@ -149,7 +147,7 @@
 
   <h3>Run it</h3>
   <p>Needs Docker. After cloning:</p>
-  <pre tabindex="0">docker compose up --build --abort-on-container-exit --exit-code-from pruebas</pre>
+  <pre tabindex="0" role="region" aria-label="Command to run the suite">docker compose up --build --abort-on-container-exit --exit-code-from pruebas</pre>
   <p>It logs in as <code>john</code>/<code>demo</code>, the public demo user that ParaBank ships (set <code>BANCO_USUARIO</code> and <code>BANCO_CLAVE</code> to use another one). Copy the reports with <code>docker compose cp pruebas:/home/qa/app/results/. ./results</code> and clean up with <code>docker compose down -v</code>. Run a subset by prefixing <code>TAGS=@smoke</code> or <code>TAGS=@api,@smoke</code>; a tag expression that matches no scenario fails the run.</p>
   <p><a class="btn alt" href="https://github.com/reyalejandro/regresion-banca-cucumber">Source code and full README (Spanish, with English summary)</a></p>
 </section>
@@ -174,19 +172,24 @@ fetch('report/summary.json').then(function (r) { if (!r.ok) throw new Error(r.st
   kpi(d.commit, 'commit');
   var meta = el('p', 'Tags ', 'muted');
   meta.append(el('code', d.tags));
+  // The table is named by a text outside the scrolling region; feature and scenario names are Spanish.
+  var title = el('p', 'Result of each scenario in the latest full green run', 'muted');
+  title.id = 'scenarios';
   var table = el('table');
-  table.append(el('caption', 'Result of each scenario in the latest full green run', 'sr'));
+  table.setAttribute('aria-labelledby', 'scenarios');
   var head = table.insertRow();
   ['Feature', 'Scenario', 'Tags', 'Result', 'Time'].forEach(function (h) { head.append(el('th', h)); });
   d.scenarios.forEach(function (s) {
     var tr = table.insertRow();
-    tr.append(el('td', s.feature), el('td', s.scenario), el('td', s.tags.join(' ')),
+    var feature = el('td', s.feature), scenario = el('td', s.scenario);
+    feature.lang = scenario.lang = 'es';
+    tr.append(feature, scenario, el('td', s.tags.join(' ')),
       el('td', s.status, s.status === 'passed' ? 'ok' : 'bad'), el('td', s.seconds.toFixed(2) + ' s'));
   });
   var wrap = el('div', null, 'scroll');
-  wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', 'Scenario results');
+  wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-labelledby', 'scenarios');
   wrap.append(table);
-  run.replaceChildren(kpis, meta, wrap);
+  run.replaceChildren(kpis, meta, title, wrap);
 }).catch(function () {
   run.replaceChildren(el('p', 'The report is published by the CI after a green run on main. Open the CI history from the badge above.', 'muted'));
 });
