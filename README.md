@@ -35,6 +35,8 @@ flowchart LR
 
 ## Cómo funciona, paso a paso
 
+Para reconstruirlo desde cero, archivo por archivo, con los comandos y la salida esperada: [docs/paso-a-paso.md](docs/paso-a-paso.md).
+
 1. **`docker compose up`** levanta tres servicios en una red interna: ParaBank (fijado por digest, porque no publica versiones con número), Selenium Grid con Chrome y el ejecutor.
 2. **El ejecutor** ([`Dockerfile`](Dockerfile)) es Maven con JDK 17 y un usuario sin privilegios. Las dependencias se bajan en una capa propia, que queda en caché mientras no cambie el `pom.xml`.
 3. **[`scripts/ejecutar.sh`](scripts/ejecutar.sh)** espera a que el banco responda y a que el Grid diga `"ready": true` (un 200 no alcanza: el Grid responde antes de tener navegador), inicializa la base del banco para probar con datos conocidos y convierte los tags de Jenkins (`@smoke,@api`) en la expresión de Cucumber (`@smoke or @api`). Si la expresión no coincide con ningún escenario (por ejemplo `@smok`), falla en lugar de terminar en verde con 0 pruebas.
