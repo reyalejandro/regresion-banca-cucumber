@@ -1,6 +1,7 @@
 # Publica site/index.html en GitHub Pages junto con el último reporte de una regresión completa (@regression) en verde
 # en main. Corre cuando cambia la página (aunque la suite esté en rojo), cuando termina bien el workflow Pruebas en main
-# y a mano. El reporte sale del artefacto «pagina-report» (90 días; la corrida de los lunes lo renueva).
+# y a mano. El reporte sale del artefacto «pagina-report» de una corrida de push, lunes o manual (nunca de una PR).
+# El artefacto vence a los 90 días: sin uno vigente se reusa el reporte ya publicado, que la página lleva en report.tar.gz.
 name: Página
 
 on:
@@ -41,15 +42,20 @@ jobs:
         run: |
           mkdir -p _site/report
           cp site/index.html _site/
-          # Sólo las corridas de regresión completa en main suben «pagina-report»; se toma la más reciente que lo tenga.
-          for id in $(gh run list -R "$GITHUB_REPOSITORY" -w pruebas.yml -b main -s success -L 50 --json databaseId -q '.[].databaseId'); do
+          # Una PR desde un fork puede tener la rama «main» y subir su propio «pagina-report»: sólo valen push, lunes o manual.
+          ids=$(gh run list -R "$GITHUB_REPOSITORY" -w pruebas.yml -b main -s success -L 50 --json databaseId,event \
+            -q '.[] | select(.event == "push" or .event == "schedule" or .event == "workflow_dispatch") | .databaseId')
+          for id in $ids; do
             if gh run download "$id" -R "$GITHUB_REPOSITORY" -n pagina-report -D _site/report 2>/dev/null; then
               echo "Reporte de la corrida $id" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
+              break
             fi
           done
-          echo "::error::No hay un reporte de regresión completa en verde en main con artefacto vigente. Correr Pruebas en main."
-          exit 1
+          if [ ! -f _site/report/summary.json ]; then
+            curl -fsSL "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/report.tar.gz" | tar -xz -C _site
+            echo "Sin artefacto vigente: se reusa el reporte ya publicado" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          tar -czf _site/report.tar.gz -C _site report
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -66,6 +72,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
