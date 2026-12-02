@@ -59,6 +59,10 @@ public class CuentasPage {
 		return driver.findElement(By.cssSelector("#" + idContenedor + " h1.title")).getText();
 	}
 
+	public String textoDelResultado(String id) {
+		return driver.findElement(By.id(id)).getText();
+	}
+
 	private void esperarOpciones(By lista) {
 		espera.until(d -> new Select(d.findElement(lista)).getOptions().size() > 0);
 	}
