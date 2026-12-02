@@ -1,5 +1,6 @@
 # Entorno completo y descartable: el banco de demostración, un Selenium Grid y el ejecutor de pruebas.
-# Uso: BANCO_USUARIO=john BANCO_CLAVE=demo docker compose up --build --abort-on-container-exit --exit-code-from pruebas
+# Uso: docker compose up --build --abort-on-container-exit --exit-code-from pruebas
+# Sin BANCO_USUARIO/BANCO_CLAVE usa john/demo, el usuario público que trae ParaBank; con un sistema real, pasarlos siempre.
 # Nada se publica en puertos del host: todo habla por la red interna.
 services:
   parabank:
@@ -7,7 +8,7 @@ services:
     image: parasoft/parabank@sha256:13fc1052551c1b32e5945e446831395d4767ddae29cca63dfc822ca54ffd303c
 
   selenium:
-    image: selenium/standalone-chrome:158.0-20261124
+    image: selenium/standalone-chrome:158.0-20261124@sha256:1de9906328bb1a5cd404aac50855b3a8355e1ad35da412fd8ecce815353ac6c4
     shm_size: 2gb
     environment:
       SE_NODE_MAX_SESSIONS: "2"
@@ -19,5 +20,5 @@ services:
       BANCO_URL: http://parabank:8080/parabank
       SELENIUM_REMOTE_URL: http://selenium:4444
       TAGS: ${TAGS:-@regression}
-      BANCO_USUARIO: ${BANCO_USUARIO:?Falta BANCO_USUARIO}
-      BANCO_CLAVE: ${BANCO_CLAVE:?Falta BANCO_CLAVE}
+      BANCO_USUARIO: ${BANCO_USUARIO:-john}
+      BANCO_CLAVE: ${BANCO_CLAVE:-demo}
