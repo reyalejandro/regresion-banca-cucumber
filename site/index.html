@@ -105,7 +105,7 @@
 <section id="about">
   <h2>About</h2>
   <h3>What it is</h3>
-  <p>A regression suite for a home banking: login (valid and invalid), opening a savings account, transferring between own accounts, and the same rules checked directly against the REST API. It started in 2022 as a Tsoft regression framework for a bank in Chile, against its real site; the 2022 commits come from a GitHub account that no longer exists. In December 2026 I made it generic (no client data, also removed from the Git history) and moved it to ParaBank, Parasoft's public demo bank, so anyone can run it.</p>
+  <p>A regression suite for a home banking: login (valid and invalid), opening a savings account, transferring between own accounts, and the same rules checked directly against the REST API. It started in 2022 as a Tsoft regression framework for a bank in Chile, against its real site; I made the 2022 commits from a previous GitHub account of mine, which no longer exists. Later I made it generic (no client data) and moved it to ParaBank, Parasoft's public demo bank, so anyone can run it.</p>
 
   <h3>Architecture</h3>
   <p>Three containers on one Compose network: <code>parabank</code> (the system under test, image pinned by digest), <code>selenium</code> (standalone Chrome Grid) and <code>pruebas</code> (Maven + JDK 17 runner, non-root user). The same <code>docker compose</code> command runs locally, in GitHub Actions and in Jenkins. Credentials always come from environment variables or the CI secret store.</p>
@@ -155,7 +155,7 @@
 </section>
 </main>
 
-<footer class="muted">Alejandro Rey &middot; December 2026</footer>
+<footer class="muted">Alejandro Rey</footer>
 
 <script>
 // The run data is shown with textContent only: nothing from the JSON is parsed as HTML.
