@@ -8,7 +8,7 @@ Suite de regresión de un home banking (login, apertura de cuentas, transferenci
 
 > **English summary.** Banking regression suite (Cucumber + Selenium 4 + REST Assured, Java 17) running fully in containers: ParaBank (pinned by digest), a Selenium Grid and a non-root test-runner image, orchestrated with Docker Compose. GitHub Actions runs it on every push to `main`, every pull request, weekly and on demand, publishing a PDF/HTML report with a screenshot per step; when the full regression (`@regression`) passes on `main`, a separate Pages workflow deploys the latest Extent report to GitHub Pages (https://reyalejandro.github.io/regresion-banca-cucumber/); a Jenkinsfile does the same with credentials from the Jenkins store and an optional Jira Xray Cloud import.
 
-**Origen.** Empezó como un framework de regresión de Tsoft para un banco de Chile, contra su sitio real; los 9 commits del código original los hice yo desde una cuenta de GitHub anterior, que ya no existe. Después lo hice genérico (sin datos del cliente) y lo pasé a [ParaBank](https://github.com/parasoft/parabank), el banco de demostración de Parasoft, para que cualquiera pueda correrlo.
+**Origen.** Empezó como un framework de regresión de Tsoft para un banco de Chile, contra su sitio real; los 9 commits del código original los hice yo desde una cuenta de GitHub anterior. Después lo hice genérico (sin datos del cliente) y lo pasé a [ParaBank](https://github.com/parasoft/parabank), el banco de demostración de Parasoft, para que cualquiera pueda correrlo.
 
 ## Arquitectura
 

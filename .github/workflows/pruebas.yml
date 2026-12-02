@@ -70,6 +70,7 @@ jobs:
           sed -i 's#\.\./test-output/screenshots/#screenshots/#g' _site/report/index.html
           python3 - <<'EOF'
           import json, os, re
+          from html.parser import HTMLParser
           # Extent carga JS y CSS de CDNs: se fijan por SHA completo con SRI (stackpath está discontinuado).
           cdn = 'https://cdn.jsdelivr.net/gh/extent-framework/extent-github-cdn@'
           spark = cdn + 'd6562a79075e061305ccfdb82f01e5e195e2d307/spark/'
@@ -84,8 +85,16 @@ jobs:
           assert n == 1 and '<html lang="en"' in html, 'No se encontró <html> en el reporte (¿cambió Extent?)'
           for viejo, nuevo, sri in fijos:
               html = html.replace(f'"{viejo}"', f'"{nuevo}" integrity="{sri}" crossorigin="anonymous"')
-          sueltos = [t for t in re.findall(r'<(?:script|link)[^>]*>', html) if re.search(r'(?:src|href)="https?://[^"]+\.(?:js|css)"', t) and 'integrity=' not in t]
-          assert not sueltos, f'Recursos externos sin SRI (¿cambió Extent?): {sueltos}'
+          # Con el parser cuentan también comillas simples, sin comillas, query strings y URLs sin extensión.
+          class Sri(HTMLParser):
+              sueltos = []
+              def handle_starttag(self, tag, attrs):
+                  a = dict(attrs)
+                  url = a.get('src') if tag == 'script' else a.get('href') if tag == 'link' and 'stylesheet' in (a.get('rel') or '').split() else None
+                  if url and re.match(r'(?:https?:)?//', url) and not a.get('integrity'):
+                      self.sueltos.append(self.get_starttag_text())
+          sri = Sri(); sri.feed(html)
+          assert not sri.sueltos, f'Recursos externos sin SRI (¿cambió Extent?): {sri.sueltos}'
           # La página no muestra fechas ni horas de la corrida: sólo resultados y duraciones.
           html = re.sub(r'<li class="m-r-10">\s*<a href="#"><span class="badge badge-primary">[^<]*\d{4}[^<]*</span></a>\s*</li>', '', html)
           html = re.sub(r'<div class="col-md-3">\s*<div class="card"><div class="card-body">\s*<p class="m-b-0">(?:Started|Ended)</p>\s*<h3>[^<]*</h3>\s*</div></div>\s*</div>', '', html)
@@ -93,6 +102,25 @@ jobs:
           html = re.sub(r'<span>\d{1,2}:\d{2}:\d{2} [AP]M</span> / ', '', html)
           fechas = re.findall(r'\d{1,2}:\d{2}:\d{2}(?:\.\d+)? ?[AP]M|\b20\d\d\b', html)
           assert not fechas, f'Quedaron fechas u horas en el reporte (¿cambió Extent?): {fechas[:5]}'
+          # Accesibilidad (axe): Extent no nombra los enlaces de íconos ni trae h1, landmarks, alt en las capturas ni contraste AA.
+          iconos = {'class="logo"': 'Home', 'fa-search': 'Search', 'nav-dashboard': 'Dashboard', 'nav-test': 'Tests',
+                    'fa-exclamation-circle': 'Filter by status', 'fa-tag': 'Filter by tag', 'back-to-test': 'Back to tests'}
+          def nombrar(m):
+              if re.sub(r'<[^>]*>', '', m.group(2)).strip() or 'aria-label' in m.group(1):
+                  return m.group(0)
+              nombre = next((v for k, v in iconos.items() if k in m.group(0)), None)
+              assert nombre, f'Enlace sin nombre (¿cambió Extent?): {m.group(0)[:120]}'
+              return f'<a aria-label="{nombre}"{m.group(1)}>{m.group(2)}</a>'
+          html = re.sub(r'<a(\s[^>]*)>(.*?)</a>', nombrar, html, flags=re.S)
+          html = re.sub(r'<img(?![^>]*\balt=)', '<img alt="Step screenshot"', html)
+          html = html.replace(' role="tab"', '')  # pestañas sin tablist
+          html = html.replace('</head>', '<style>.badge.log{color:#111}.text-pass{color:#5fd38d!important}</style></head>', 1)
+          html = re.sub(r'<h[2-6](?=[\s>])', lambda m: m.group(0) + ' aria-level="2"', html)  # bajo el h1, sin saltos
+          for viejo, nuevo in [('<div class="header navbar">', '<div class="header navbar" role="banner"><h1 class="sr-only">Banking regression report</h1>'),
+                               ('<div class="side-nav">', '<div class="side-nav" role="navigation" aria-label="Views">'),
+                               ('<div class="main-content">', '<div class="main-content" role="main">')]:
+              assert html.count(viejo) == 1, f'No se encontró {viejo} (¿cambió Extent?)'
+              html = html.replace(viejo, nuevo)
           open('_site/report/index.html', 'w', encoding='utf-8').write(html)
           escenarios = []
           for f in json.load(open('results/cucumber.json', encoding='utf-8')):
@@ -141,7 +169,7 @@ jobs:
 
   # GitHub pausa los cron de un repo sin actividad en 60 días; reactivar el workflow desde sus propias corridas lo evita.
   keepalive:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
