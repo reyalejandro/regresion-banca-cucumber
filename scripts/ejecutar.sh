@@ -33,8 +33,9 @@ echo "Ejecutando: ${EXPRESION}"
 
 mvn -B test -Dcucumber.filter.tags="${EXPRESION}"
 
-# Cucumber termina en verde si la expresión no coincide con ningún escenario (por ejemplo @smok): eso es un error
-if grep -Eq '<testsuite[^>]* tests="0"' results/cucumber.xml; then
+# Cucumber termina en verde si la expresión no coincide con ningún escenario (por ejemplo @smok): eso es un error.
+# Se exige al menos un escenario en el JUnit (con 0, el adaptador de Extent puede cortar antes de que se escriba).
+if ! grep -Eqs '<testsuite[^>]* tests="[1-9]' results/cucumber.xml; then
   echo "No hay escenarios con los tags ${EXPRESION}" >&2
   exit 1
 fi
