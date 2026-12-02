@@ -62,12 +62,11 @@ jobs:
         run: |
           mkdir -p _site/report
           cp -r results/test-output/. _site/report/
-          cp results/ExtentPdf.pdf _site/report/
           # Pages distingue mayúsculas (Extent escribe Index.html) y las capturas tienen que quedar dentro de /report/
           mv _site/report/Index.html _site/report/index.html
           sed -i 's#\.\./test-output/screenshots/#screenshots/#g' _site/report/index.html
           python3 - <<'EOF'
-          import json, os, datetime, re
+          import json, os, re
           # Extent carga JS y CSS de CDNs: se fijan por SHA completo con SRI (stackpath está discontinuado).
           cdn = 'https://cdn.jsdelivr.net/gh/extent-framework/extent-github-cdn@'
           spark = cdn + 'd6562a79075e061305ccfdb82f01e5e195e2d307/spark/'
@@ -81,6 +80,13 @@ jobs:
               html = html.replace(f'"{viejo}"', f'"{nuevo}" integrity="{sri}" crossorigin="anonymous"')
           sueltos = [t for t in re.findall(r'<(?:script|link)[^>]*>', html) if re.search(r'(?:src|href)="https?://[^"]+\.(?:js|css)"', t) and 'integrity=' not in t]
           assert not sueltos, f'Recursos externos sin SRI (¿cambió Extent?): {sueltos}'
+          # La página no muestra fechas ni horas de la corrida: sólo resultados y duraciones.
+          html = re.sub(r'<li class="m-r-10">\s*<a href="#"><span class="badge badge-primary">[^<]*\d{4}[^<]*</span></a>\s*</li>', '', html)
+          html = re.sub(r'<div class="col-md-3">\s*<div class="card"><div class="card-body">\s*<p class="m-b-0">(?:Started|Ended)</p>\s*<h3>[^<]*</h3>\s*</div></div>\s*</div>', '', html)
+          html = re.sub(r"<span class='badge badge-(?:success|danger)'>[^<]*\d{4}[^<]*</span>\s*", '', html)
+          html = re.sub(r'<span>\d{1,2}:\d{2}:\d{2} [AP]M</span> / ', '', html)
+          fechas = re.findall(r'\d{1,2}:\d{2}:\d{2}(?:\.\d+)? ?[AP]M|\b20\d\d\b', html)
+          assert not fechas, f'Quedaron fechas u horas en el reporte (¿cambió Extent?): {fechas[:5]}'
           open('_site/report/index.html', 'w', encoding='utf-8').write(html)
           escenarios = []
           for f in json.load(open('results/cucumber.json', encoding='utf-8')):
@@ -93,8 +99,7 @@ jobs:
                       'tags': [t['name'] for t in e.get('tags', []) if t['name'] in ('@api', '@smoke', '@regression')],
                       'status': 'passed' if estados == {'passed'} else 'failed',
                       'seconds': round(sum(p['result'].get('duration', 0) for p in e['steps']) / 1e9, 2)})
-          json.dump({'generated': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
-                     'run_url': f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+          json.dump({'run_url': f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
                      'run_number': os.environ['GITHUB_RUN_NUMBER'], 'commit': os.environ['GITHUB_SHA'][:7],
                      'tags': os.environ['TAGS'], 'scenarios': escenarios},
                     open('_site/report/summary.json', 'w', encoding='utf-8'), indent=1)

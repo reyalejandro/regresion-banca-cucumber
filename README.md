@@ -2,7 +2,7 @@
 
 [![Pruebas](https://github.com/reyalejandro/regresion-banca-cucumber/actions/workflows/pruebas.yml/badge.svg)](https://github.com/reyalejandro/regresion-banca-cucumber/actions/workflows/pruebas.yml)
 
-**Último reporte real de la regresión completa en verde, sin instalar nada:** <https://reyalejandro.github.io/regresion-banca-cucumber/> (resumen de la corrida, reporte de Extent en [`/report/`](https://reyalejandro.github.io/regresion-banca-cucumber/report/) y PDF con capturas).
+**Último reporte real de la regresión completa en verde, sin instalar nada:** <https://reyalejandro.github.io/regresion-banca-cucumber/> (resumen de la corrida, reporte de Extent en [`/report/`](https://reyalejandro.github.io/regresion-banca-cucumber/report/)).
 
 Suite de regresión de un home banking (login, apertura de cuentas, transferencias y API REST) que corre entera en contenedores: el banco de demostración, un Selenium Grid y el ejecutor de pruebas se levantan con un comando, en tu máquina, en GitHub Actions o en Jenkins, y cada corrida deja un PDF con una captura por paso.
 

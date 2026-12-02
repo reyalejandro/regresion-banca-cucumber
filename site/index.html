@@ -57,7 +57,6 @@
   <div class="card" id="run"><p class="muted">Loading the latest report&hellip;</p></div>
   <p>
     <a class="btn" href="report/">Open the full Extent report</a>
-    <a class="btn alt" href="report/ExtentPdf.pdf">PDF evidence (one screenshot per step)</a>
   </p>
   <p class="muted">Scenario names are in Spanish, as written in the Gherkin feature files.</p>
 
@@ -173,7 +172,7 @@ fetch('report/summary.json').then(function (r) { if (!r.ok) throw new Error(r.st
   kpi(secs.toFixed(1) + ' s', 'test time');
   kpi('#' + d.run_number, link);
   kpi(d.commit, 'commit');
-  var meta = el('p', 'Generated ' + new Date(d.generated).toUTCString() + ' · tags ', 'muted');
+  var meta = el('p', 'Tags ', 'muted');
   meta.append(el('code', d.tags));
   var table = el('table');
   table.append(el('caption', 'Result of each scenario in the latest full green run', 'sr'));
